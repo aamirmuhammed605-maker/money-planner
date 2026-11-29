@@ -267,22 +267,22 @@
       <div class="nav-label">Planner</div>
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-btn" data-view="statement"><span class="nav-icon">⇅</span>Bank statement</button>
         <button class="nav-btn" data-view="daily"><span class="nav-icon">◷</span>Daily log</button>
         <button class="nav-btn" data-view="weekly"><span class="nav-icon">▥</span>Weekly</button>
         <button class="nav-btn" data-view="monthly"><span class="nav-icon">▦</span>Monthly</button>
         <button class="nav-btn" data-view="goals"><span class="nav-icon">◎</span>Goals</button>
         <button class="nav-btn" data-view="debts"><span class="nav-icon">⌁</span>Bills & debt</button>
-        <button class="nav-btn" data-view="statement"><span class="nav-icon">⇅</span>Statement</button>
         <button class="nav-btn" data-view="insights"><span class="nav-icon">✦</span>Insights</button>
       </nav>
       <div class="mobile-nav" aria-label="Mobile navigation">
         <button class="nav-btn active" data-view="overview">Overview</button>
+        <button class="nav-btn" data-view="statement">Bank statement</button>
         <button class="nav-btn" data-view="daily">Daily</button>
         <button class="nav-btn" data-view="weekly">Weekly</button>
         <button class="nav-btn" data-view="monthly">Monthly</button>
         <button class="nav-btn" data-view="goals">Goals</button>
         <button class="nav-btn" data-view="debts">Bills & debt</button>
-        <button class="nav-btn" data-view="statement">Statement</button>
         <button class="nav-btn" data-view="insights">Insights</button>
       </div>
       <div class="sidebar-spacer"></div>
@@ -293,13 +293,14 @@
     <main class="main">
       <header class="topbar">
         <div class="breadcrumb">Money Planner <span>/</span> <b id="breadcrumb-view">Overview</b></div>
-        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Export data</button><button class="btn" id="import-statement-btn">Import statement</button><button class="btn primary" id="quick-add-btn">+ Add expense</button></div>
+        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Export data</button><button class="btn" id="import-statement-btn">Bank statement</button><button class="btn primary" id="quick-add-btn">+ Add expense</button></div>
       </header>
 
       <div class="content">
         <section class="view active" id="view-overview">
           <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">Log today's spend</button></div></div>
           <div class="stat-grid" id="overview-stats"></div>
+          <div class="card" style="margin-bottom:18px;background:linear-gradient(115deg,#eef8ef,#ffffff);border-color:#cfe7d5"><div class="card-head" style="margin-bottom:0"><div><div class="eyebrow">New</div><h2>Import your bank statement</h2><p class="subtle">Add salary, spending, categories, remaining money, and balance from one file.</p></div><button class="btn primary" data-view="statement">Open bank statement</button></div></div>
           <div class="grid-2">
             <div class="card"><div class="card-head"><div><h2>Spending this week</h2><p class="subtle">Keep the small things visible.</p></div><button class="btn small" data-view="weekly">View week</button></div><div class="bar-chart" id="week-chart"></div></div>
             <div class="card"><div class="card-head"><div><h2>Budget health</h2><p class="subtle">Your monthly plan at a glance.</p></div><span class="pill" id="budget-status">On track</span></div><div id="budget-list"></div></div>
@@ -455,7 +456,7 @@
     function setView(view) {
       document.querySelectorAll('.view').forEach(node => node.classList.toggle('active', node.id === `view-${view}`));
       document.querySelectorAll('[data-view]').forEach(node => node.classList.toggle('active', node.dataset.view === view));
-      const label = { overview:'Overview', daily:'Daily log', weekly:'Weekly', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', statement:'Statement', insights:'Insights' }[view];
+      const label = { overview:'Overview', daily:'Daily log', weekly:'Weekly', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', statement:'Bank statement', insights:'Insights' }[view];
       document.getElementById('breadcrumb-view').textContent = label;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (view === 'daily') renderDaily();
@@ -922,7 +923,7 @@
     document.getElementById('expense-date').value = selectedDay;
     document.getElementById('goal-date').value = dayOffset(90);
     document.getElementById('debt-date').value = dayOffset(30);
-    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) navigator.serviceWorker.register('./sw.js?v=3').catch(() => {});
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) navigator.serviceWorker.register('./sw.js?v=4').catch(() => {});
     renderAll();
   </script>
 </body>
