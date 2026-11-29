@@ -221,6 +221,21 @@
     .statement-preview table { min-width: 740px; }
     .statement-income { color: var(--mint-3); font-weight: 850; }
     .statement-expense { color: #c86f50; font-weight: 850; }
+    .statement-library { display: grid; gap: 10px; }
+    .statement-document { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+    .statement-document:first-child { border-top: 0; padding-top: 0; }
+    .statement-document:last-child { padding-bottom: 0; }
+    .statement-document-main { min-width: 0; }
+    .statement-document-name { font-weight: 850; overflow-wrap: anywhere; }
+    .statement-document-meta { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .statement-document-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .statement-source { margin-top: 18px; }
+    .statement-source-frame { display: none; width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 12px; background: #f7faf6; }
+    .statement-source-text { max-height: 420px; overflow: auto; margin: 0; padding: 15px; white-space: pre-wrap; word-break: break-word; border: 1px solid var(--line); border-radius: 12px; background: #f7faf6; color: var(--ink); font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .statement-table-category { min-width: 148px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; font-weight: 750; }
+    .statement-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .statement-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 800; }
+    .statement-filter select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; }
 
     .empty { padding: 30px 10px; color: var(--muted); text-align: center; font-size: 12px; }
     .toast { position: fixed; right: 25px; bottom: 25px; z-index: 20; max-width: 310px; padding: 13px 16px; border-radius: 12px; background: var(--navy); color: white; font-size: 12px; font-weight: 700; box-shadow: 0 12px 35px rgba(21,35,44,.25); transform: translateY(20px); opacity: 0; pointer-events: none; transition: .25s ease; }
@@ -370,10 +385,12 @@
             <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs and regular bank PDFs are extracted locally in your browser. Payments are recognized from their dates, amounts, and labels such as paid, sent, received, refund, and cashback, then imported automatically into Overview by merchant category, entertainment, books, clothes and shoes, groceries, friends, father, mother, family, and other spending.</p>
             </div>
           </div>
+          <div class="card" id="statement-library-card"><div class="card-head"><div><h2>Saved statements</h2><p class="subtle">Reopen a statement, view its extracted PDF source, upload a replacement, or delete it.</p></div><button class="btn small" id="statement-library-upload-btn" type="button">+ Upload another</button></div><div class="statement-library" id="statement-library"></div></div>
+          <div class="card statement-source" id="statement-source-card" style="display:none"><div class="card-head"><div><h2 id="statement-source-title">Statement source</h2><p class="subtle" id="statement-source-note">The original PDF is kept only on this device when browser storage allows it.</p></div><button class="btn small" id="statement-source-close-btn" type="button">Close source</button></div><iframe class="statement-source-frame" id="statement-source-frame" title="Saved statement PDF"></iframe><pre class="statement-source-text" id="statement-source-text"></pre></div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
           <div class="stat-grid" id="statement-stats"></div>
           <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Spend categories</h2><p class="subtle">Automatic categories from transaction descriptions.</p></div></div><div id="statement-categories"></div></div><div class="card"><div class="card-head"><div><h2>Latest balance</h2><p class="subtle">Uses the last balance in the imported statement when available.</p></div></div><div id="statement-balance-card"></div></div></div>
-          <div class="card"><div class="card-head"><div><h2>Imported transactions</h2><p class="subtle">Imported spending also appears in Daily, Weekly, Monthly, and Insights.</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Balance</th><th></th></tr></thead><tbody id="statement-table"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h2>Imported transactions</h2><p class="subtle">Choose a category for any row. Changes update Overview, Monthly, and Insights.</p></div><div class="statement-toolbar"><label class="statement-filter">Display <select id="statement-display-filter"><option value="all">All transactions</option><option value="expense">Spending only</option><option value="income">Money received only</option></select></label><button class="btn small" id="recategorize-statements-btn" type="button">Re-categorize all</button></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Balance</th><th></th></tr></thead><tbody id="statement-table"></tbody></table></div></div>
         </section>
 
         <section class="view" id="view-insights">
@@ -427,6 +444,7 @@
       budgets: { ...defaultBudgets },
       expenses: [],
       statementTransactions: [],
+      statementDocuments: [],
       goals: [],
       debts: [],
       billsPaid: false
@@ -435,14 +453,49 @@
     state.budgets = { ...defaultBudgets, ...(state.budgets || {}) };
     if (!Array.isArray(state.expenses)) state.expenses = [];
     if (!Array.isArray(state.statementTransactions)) state.statementTransactions = [];
+    if (!Array.isArray(state.statementDocuments)) state.statementDocuments = [];
     if (!Array.isArray(state.goals)) state.goals = [];
     if (!Array.isArray(state.debts)) state.debts = [];
     if (typeof state.billsPaid !== 'boolean') state.billsPaid = false;
     let selectedDay = iso(today);
     let toastTimer;
     let statementPreviewRows = [];
+    let statementDraftDocument = null;
+    let statementReplacementId = null;
+    let statementSourceUrl = '';
 
     const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const statementDocumentFor = id => state.statementDocuments.find(document => String(document.id) === String(id));
+    const statementCategoryOptions = () => [...new Set([...Object.keys(state.budgets), 'Salary', 'Other income'])];
+    const openStatementFileDb = () => new Promise(resolve => {
+      if (!window.indexedDB) return resolve(null);
+      const request = window.indexedDB.open('money-planner-files', 1);
+      request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('statements')) request.result.createObjectStore('statements'); };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    });
+    const saveStatementFile = async (id, file) => {
+      const db = await openStatementFileDb();
+      if (!db) return false;
+      return new Promise(resolve => { const transaction = db.transaction('statements', 'readwrite'); transaction.objectStore('statements').put(file, id); transaction.oncomplete = () => resolve(true); transaction.onerror = () => resolve(false); });
+    };
+    const loadStatementFile = async id => {
+      const db = await openStatementFileDb();
+      if (!db) return null;
+      return new Promise(resolve => { const request = db.transaction('statements', 'readonly').objectStore('statements').get(id); request.onsuccess = () => resolve(request.result || null); request.onerror = () => resolve(null); });
+    };
+    const deleteStatementFile = async id => {
+      const db = await openStatementFileDb();
+      if (!db) return;
+      try { db.transaction('statements', 'readwrite').objectStore('statements').delete(id); } catch (error) {}
+    };
+    const legacyStatementRows = state.statementTransactions.filter(row => !row.statementId);
+    if (legacyStatementRows.length) {
+      const legacyId = 'legacy-imported-statement';
+      if (!statementDocumentFor(legacyId)) state.statementDocuments.push({ id: legacyId, name: 'Imported statement', kind: 'legacy', importedAt: new Date().toISOString(), text: '', rowCount: legacyStatementRows.length });
+      state.statementTransactions = state.statementTransactions.map(row => row.statementId ? row : { ...row, statementId: legacyId });
+      save();
+    }
     const importedExpenses = () => state.statementTransactions.filter(row => row.type === 'expense').map(row => ({ ...row, source: 'statement', time: row.time || '00:00', account: row.account || 'Bank statement' }));
     const allExpenses = () => [...state.expenses, ...importedExpenses()];
     const monthExpenses = () => allExpenses().filter(e => e.date.slice(0, 7) === iso(today).slice(0, 7));
@@ -922,6 +975,41 @@
       document.getElementById('statement-spend-preview-bar').style.width = Math.min(100, Math.round(spent / base * 100)) + '%';
       document.getElementById('statement-left-preview-bar').style.width = Math.min(100, Math.round(Math.max(0, left) / base * 100)) + '%';
     };
+    const renderStatementLibrary = () => {
+      const documents = [...state.statementDocuments].sort((a, b) => String(b.importedAt || '').localeCompare(String(a.importedAt || '')));
+      document.getElementById('statement-library').innerHTML = documents.length ? documents.map(document => {
+        const count = state.statementTransactions.filter(row => String(row.statementId) === String(document.id)).length || document.rowCount || 0;
+        const importedAt = document.importedAt ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(document.importedAt)) : 'Saved locally';
+        const kind = document.kind === 'pdf' ? 'PDF source saved on this device' : document.kind === 'legacy' ? 'Older imported rows' : 'Text statement';
+        return '<div class="statement-document"><div class="statement-document-main"><div class="statement-document-name">' + escapeHtml(document.name || 'Untitled statement') + '</div><div class="statement-document-meta">' + count + ' transactions · ' + importedAt + ' · ' + kind + '</div></div><div class="statement-document-actions"><button class="btn small" type="button" data-view-statement-document="' + escapeHtml(document.id) + '">View</button><button class="btn small" type="button" data-reupload-statement="' + escapeHtml(document.id) + '">Upload again</button><button class="icon-btn" type="button" data-delete-statement-document="' + escapeHtml(document.id) + '" aria-label="Delete statement">×</button></div></div>';
+      }).join('') : '<div class="empty">No statements saved yet. Choose a PDF or paste statement text above.</div>';
+    };
+    const closeStatementSource = () => {
+      document.getElementById('statement-source-card').style.display = 'none';
+      document.getElementById('statement-source-frame').style.display = 'none';
+      document.getElementById('statement-source-text').style.display = 'block';
+      if (statementSourceUrl) { URL.revokeObjectURL(statementSourceUrl); statementSourceUrl = ''; }
+    };
+    const showStatementSource = async id => {
+      const documentRecord = statementDocumentFor(id);
+      if (!documentRecord) return;
+      document.getElementById('statement-source-card').style.display = '';
+      document.getElementById('statement-source-title').textContent = documentRecord.name || 'Statement source';
+      document.getElementById('statement-source-note').textContent = documentRecord.kind === 'pdf' ? 'PDF preview is local to this browser. No bank login or statement upload is used.' : 'Showing the text saved from this statement.';
+      document.getElementById('statement-source-text').textContent = documentRecord.text || 'No extracted text was saved for this older statement.';
+      document.getElementById('statement-source-frame').style.display = 'none';
+      document.getElementById('statement-source-text').style.display = 'block';
+      if (statementSourceUrl) { URL.revokeObjectURL(statementSourceUrl); statementSourceUrl = ''; }
+      const sourceId = String(id);
+      const sourceFile = documentRecord.kind === 'pdf' ? await loadStatementFile(id) : null;
+      if (sourceFile && String(statementDocumentFor(id)?.id) === sourceId) {
+        statementSourceUrl = URL.createObjectURL(sourceFile);
+        const frame = document.getElementById('statement-source-frame');
+        frame.src = statementSourceUrl;
+        frame.style.display = 'block';
+        document.getElementById('statement-source-text').style.display = 'none';
+      }
+    };
     function renderStatementPreview() {
       const card = document.getElementById('statement-preview-card');
       const submit = document.getElementById('import-statement-submit');
@@ -956,10 +1044,27 @@
       document.getElementById('statement-balance-card').innerHTML = rows.length ? '<div class="metric-large">' + (totals.latestBalance === null ? money(totals.left) : money(totals.latestBalance)) + '</div><div class="metric-caption">' + (totals.latestBalance === null ? 'calculated net movement' : 'latest reported balance') + '</div><div style="height:18px"></div><div class="budget-label"><span>This month received</span><span>' + money(monthTotals.received) + '</span></div><div class="budget-label"><span>This month spent</span><span>' + money(monthTotals.spent) + '</span></div><div class="budget-foot"><span>Available from imported rows</span><span>' + money(monthTotals.left) + '</span></div>' : '<div class="empty">Your latest balance will appear here after import.</div>';
       document.getElementById('statement-table').innerHTML = rows.length ? rows.map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><span class="pill">' + escapeHtml(row.category) + '</span></td><td><span class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? 'Received' : 'Spent') + '</span></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td>' + (row.balance === null ? '—' : money(row.balance)) + '</td><td><button class="icon-btn" data-delete-statement="' + row.id + '" aria-label="Delete imported row">×</button></td></tr>').join('') : '<tr><td colspan="7"><div class="empty">No statement transactions yet. Import a CSV or paste statement rows above.</div></td></tr>';
     }
+    const renderStatementExtras = () => {
+      renderStatementLibrary();
+      const filter = document.getElementById('statement-display-filter')?.value || 'all';
+      const rows = statementRowsSorted().filter(row => filter === 'all' || row.type === filter);
+      document.getElementById('statement-table').innerHTML = rows.length ? rows.map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(category => '<option value="' + escapeHtml(category) + '"' + (category === row.category ? ' selected' : '') + '>' + escapeHtml(category) + '</option>').join('') + '</select></td><td><span class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? 'Received' : 'Spent') + '</span></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td>' + (row.balance === null ? 'â€”' : money(row.balance)) + '</td><td><button class="icon-btn" data-delete-statement-row="' + escapeHtml(row.id) + '" aria-label="Delete imported row">Ã—</button></td></tr>').join('') : '<tr><td colspan="7"><div class="empty">No transactions match this display filter.</div></td></tr>';
+    };
 
     document.addEventListener('click', event => {
       const viewBtn = event.target.closest('[data-view]');
       if (viewBtn) setView(viewBtn.dataset.view);
+      const viewStatementDocument = event.target.closest('[data-view-statement-document]');
+      if (viewStatementDocument) { setView('statement'); showStatementSource(viewStatementDocument.dataset.viewStatementDocument); }
+      const reuploadStatement = event.target.closest('[data-reupload-statement]');
+      if (reuploadStatement) { statementReplacementId = reuploadStatement.dataset.reuploadStatement; setView('statement'); setTimeout(() => document.getElementById('statement-file').click(), 120); }
+      const deleteStatementDocument = event.target.closest('[data-delete-statement-document]');
+      if (deleteStatementDocument && window.confirm('Delete this statement and all its imported transactions?')) {
+        const documentId = deleteStatementDocument.dataset.deleteStatementDocument;
+        state.statementTransactions = state.statementTransactions.filter(row => String(row.statementId) !== String(documentId));
+        state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(documentId));
+        deleteStatementFile(documentId); closeStatementSource(); save(); renderAll(); showToast('Statement deleted');
+      }
       const deleteBtn = event.target.closest('[data-delete-expense]');
       if (deleteBtn) {
         state.expenses = state.expenses.filter(row => String(row.id) !== String(deleteBtn.dataset.deleteExpense));
@@ -969,6 +1074,11 @@
       if (deleteStatement) {
         state.statementTransactions = state.statementTransactions.filter(row => String(row.id) !== String(deleteStatement.dataset.deleteStatement));
         save(); renderAll(); renderStatement(); showToast('Imported transaction removed');
+      }
+      const deleteStatementRow = event.target.closest('[data-delete-statement-row]');
+      if (deleteStatementRow) {
+        state.statementTransactions = state.statementTransactions.filter(row => String(row.id) !== String(deleteStatementRow.dataset.deleteStatementRow));
+        save(); renderAll(); showToast('Imported transaction removed');
       }
       const deleteDebt = event.target.closest('[data-delete-debt]');
       if (deleteDebt) {
@@ -981,6 +1091,14 @@
         if (item) item.paid = !item.paid;
         save(); renderAll(); renderDebts(); showToast(item?.paid ? 'Payment marked as paid' : 'Payment moved back to due');
       }
+    });
+    document.addEventListener('change', event => {
+      const categorySelect = event.target.closest('[data-statement-category]');
+      if (!categorySelect) return;
+      const row = state.statementTransactions.find(item => String(item.id) === String(categorySelect.dataset.statementCategory));
+      if (!row) return;
+      row.category = categorySelect.value;
+      save(); renderAll(); showToast('Category updated in your planner');
     });
     document.getElementById('expense-form').addEventListener('submit', event => {
       event.preventDefault();
@@ -1022,6 +1140,8 @@
     document.getElementById('split-income').addEventListener('input', event => { state.income = number(event.target.value); save(); updateSplit(); renderOverview(); renderMonthly(); renderInsights(); renderDebts(); });
     document.getElementById('quick-add-btn').addEventListener('click', () => { setView('daily'); setTimeout(() => document.getElementById('expense-amount').focus(), 150); });
     const analyzeStatementText = () => {
+      if (!statementDraftDocument) statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: 'Pasted statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0 };
+      statementDraftDocument.text = document.getElementById('statement-text').value;
       statementPreviewRows = normalizeStatementRows(document.getElementById('statement-text').value);
       if (!statementPreviewRows.length) showToast('No valid transactions found. Check that each payment has a date and amount.');
       else showToast(statementPreviewRows.length + ' statement rows detected');
@@ -1030,11 +1150,25 @@
     };
     const importStatementRows = rows => {
       if (!rows.length) return 0;
+      const documentMeta = statementDraftDocument || { id: 'statement-doc-' + Date.now(), name: 'Imported statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0 };
+      const replacing = statementReplacementId && String(statementReplacementId) !== String(documentMeta.id);
+      if (replacing) {
+        state.statementTransactions = state.statementTransactions.filter(row => String(row.statementId) !== String(statementReplacementId));
+        state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(statementReplacementId));
+        deleteStatementFile(statementReplacementId);
+      }
       const existing = new Set(state.statementTransactions.map(row => row.fingerprint));
-      const fresh = rows.filter(row => !existing.has(row.fingerprint));
-      state.statementTransactions.push(...fresh);
+      const fresh = rows.filter(row => !existing.has(row.fingerprint)).map(row => ({ ...row, statementId: documentMeta.id }));
+      if (fresh.length || replacing) {
+        documentMeta.rowCount = fresh.length;
+        state.statementTransactions.push(...fresh);
+        state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(documentMeta.id));
+        state.statementDocuments.push(documentMeta);
+      }
       save();
       statementPreviewRows = [];
+      statementDraftDocument = null;
+      statementReplacementId = null;
       document.getElementById('statement-form').reset();
       document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF supported';
       renderAll();
@@ -1043,13 +1177,20 @@
     };
     document.getElementById('import-statement-btn').addEventListener('click', () => { setView('statement'); setTimeout(() => document.getElementById('statement-file').click(), 150); });
     document.getElementById('statement-file-btn').addEventListener('click', () => document.getElementById('statement-file').click());
+    document.getElementById('statement-library-upload-btn').addEventListener('click', () => { statementReplacementId = null; document.getElementById('statement-file').click(); });
+    document.getElementById('statement-source-close-btn').addEventListener('click', closeStatementSource);
+    document.getElementById('statement-display-filter').addEventListener('change', () => { renderAll(); });
+    document.getElementById('recategorize-statements-btn').addEventListener('click', () => { recategorizeStatementTransactions(); renderAll(); showToast('All statement rows re-categorized'); });
     document.getElementById('statement-file').addEventListener('change', async event => {
       const file = event.target.files[0];
       if (!file) return;
       document.getElementById('statement-file-name').textContent = file.name;
       try {
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-        document.getElementById('statement-text').value = isPdf ? await extractPdfStatementText(file) : await file.text();
+        const extractedText = isPdf ? await extractPdfStatementText(file) : await file.text();
+        statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: file.name, kind: isPdf ? 'pdf' : 'text', importedAt: new Date().toISOString(), text: extractedText, rowCount: 0 };
+        if (isPdf) await saveStatementFile(statementDraftDocument.id, file);
+        document.getElementById('statement-text').value = extractedText;
         const rows = analyzeStatementText();
         if (rows.length) {
           const imported = importStatementRows(rows);
@@ -1059,6 +1200,8 @@
       } catch (error) {
         document.getElementById('statement-text').value = '';
         statementPreviewRows = [];
+        statementDraftDocument = null;
+        statementReplacementId = null;
         renderStatementPreview();
         showToast('Could not read that file. Try copying its table into the text box.');
       }
@@ -1105,7 +1248,7 @@
     document.getElementById('mark-bill-btn').addEventListener('click', () => { state.billsPaid = !state.billsPaid; save(); renderWeekly(); showToast(state.billsPaid ? 'Bills marked as paid' : 'Bills moved back to due'); });
     document.getElementById('refresh-insights').addEventListener('click', () => { renderInsights(); showToast('Insights refreshed from your latest numbers'); });
 
-    function renderAll() { renderOverview(); renderDaily(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderStatement(); renderInsights(); }
+    function renderAll() { renderOverview(); renderDaily(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderStatement(); renderStatementExtras(); renderInsights(); }
     document.querySelector('.eyebrow').textContent = new Intl.DateTimeFormat('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(today);
     document.getElementById('daily-date').value = selectedDay;
     document.getElementById('expense-date').value = selectedDay;
@@ -1121,7 +1264,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-    navigator.serviceWorker.register('./sw.js?v=10').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=11').catch(() => {});
     }
     renderAll();
   </script>
