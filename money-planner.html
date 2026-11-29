@@ -91,6 +91,7 @@
     .content { max-width: 1450px; margin: 0 auto; padding: 40px 42px 70px; }
     .view { display: none; animation: rise .28s ease both; }
     .view.active { display: block; }
+    #view-daily, #view-weekly { display: none !important; }
     @keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
     .eyebrow { color: var(--mint-3); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 900; }
     h1, h2, h3, p { margin-top: 0; }
@@ -185,11 +186,6 @@
     .split-box .split-label { color: #9ab0a8; font-size: 10px; margin-top: 3px; }
     .split-box .split-value { margin-top: 9px; font-size: 12px; font-weight: 800; }
 
-    .daily-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 19px 22px; margin-bottom: 18px; border-radius: var(--radius); background: var(--navy); color: white; }
-    .daily-hero .eyebrow { color: var(--mint); }
-    .daily-hero h2 { margin: 5px 0 0; font-size: 24px; }
-    .daily-date { display: flex; align-items: center; gap: 9px; }
-    .daily-date input { width: auto; color: var(--ink); background: white; }
     .summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; margin-bottom: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
     .summary-item { background: var(--card); padding: 17px 18px; }
     .summary-item .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 850; }
@@ -294,8 +290,6 @@
       .stat { min-height: 112px; padding: 14px; }
       .stat-value { font-size: 22px; }
       .card { padding: 17px; }
-      .daily-hero { display: block; }
-      .daily-date { margin-top: 15px; }
       .summary-strip { grid-template-columns: 1fr; }
       .insight-grid { grid-template-columns: 1fr; }
       .month-history { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -333,12 +327,12 @@
     <main class="main">
       <header class="topbar">
         <div class="breadcrumb">Money Planner <span>/</span> <b id="breadcrumb-view">Overview</b></div>
-        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Backup JSON</button><button class="btn" id="import-statement-btn">Upload statement</button><button class="btn primary" id="quick-add-btn">+ Add expense</button></div>
+        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Backup JSON</button><button class="btn primary" id="import-statement-btn">Upload statement</button></div>
       </header>
 
       <div class="content">
         <section class="view active" id="view-overview">
-          <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">Log today's spend</button></div></div>
+          <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="statement">Upload statement</button></div></div>
           <div class="stat-grid" id="overview-stats"></div>
           <div class="card" style="margin-bottom:18px;background:linear-gradient(115deg,#eef8ef,#ffffff);border-color:#cfe7d5"><div class="card-head" style="margin-bottom:0"><div><div class="eyebrow">New</div><h2>Import your bank statement</h2><p class="subtle">Add salary, spending, categories, remaining money, and balance from one file.</p></div><button class="btn primary" data-view="statement">Open bank statement</button></div></div>
           <div class="card" id="overview-statement-summary" style="margin-bottom:18px"></div>
@@ -348,7 +342,7 @@
           </div>
           <div class="card" style="margin-bottom:18px"><div class="card-head"><div><h2>Top merchants & people</h2><p class="subtle">Where your current-month spending went.</p></div><button class="btn small" data-view="analytics">Open analytics</button></div><div class="merchant-list" id="overview-merchants"></div></div>
           <div class="grid-2">
-            <div class="card"><div class="card-head"><div><h2>Recent activity</h2><p class="subtle">Your latest logged transactions.</p></div><button class="btn small" data-view="daily">See all</button></div><div class="activity-list" id="recent-activity"></div></div>
+            <div class="card"><div class="card-head"><div><h2>Recent imported transactions</h2><p class="subtle">Your latest statement transactions.</p></div><button class="btn small" data-view="transactions">See all</button></div><div class="activity-list" id="recent-activity"></div></div>
             <div class="card split-card"><div class="card-head"><div><h2>Payday split</h2><p class="subtle">A simple 50 / 30 / 20 starting point.</p></div><span style="font-size:18px">₹</span></div><label style="color:#9ab0a8">Monthly take-home<input id="split-income" class="split-input" type="number" min="0" value="65000" /></label><div class="split-grid" id="split-grid"></div></div>
           </div>
           <div class="card"><div class="card-head"><div><h2>Savings goals</h2><p class="subtle">Small deposits add up.</p></div><button class="btn small" data-view="goals">Manage goals</button></div><div class="goal-list" id="overview-goals"></div></div>
@@ -378,15 +372,8 @@
           <div class="card"><div class="card-head"><div><h2>Privacy & backup</h2><p class="subtle">Your financial data stays in this browser unless you choose to export it.</p></div></div><div class="privacy-actions"><button class="btn" id="restore-json-btn" type="button">Restore JSON backup</button><input class="statement-file" id="restore-json-file" type="file" accept="application/json,.json" /><button class="btn danger-btn" id="clear-all-data-btn" type="button">Clear all financial data</button></div><p class="subtle" style="margin:14px 0 0;font-size:11px">Calculated available money is different from an actual bank balance. The planner never asks for UPI PINs, OTPs, banking passwords, or bank login access.</p></div>
         </section>
 
-        <section class="view" id="view-daily">
-          <div class="daily-hero"><div><div class="eyebrow">Daily log</div><h2 id="daily-heading">Saturday, 29 November</h2></div><div class="daily-date"><label style="color:#9ab0a8">Viewing date<input type="date" id="daily-date" /></label></div></div>
-          <div class="summary-strip" id="daily-summary"></div>
-          <div class="grid-2"><div class="card"><div class="card-head"><div><h2>Add a spend</h2><p class="subtle">Capture it now, remember it later.</p></div></div><form class="add-form" id="expense-form"><div class="form-row"><label>Amount (₹)<input id="expense-amount" type="number" min="1" step="1" placeholder="0" required /></label><label>Category<select id="expense-category"><option>Food & dining</option><option>Groceries</option><option>Transport</option><option>Bills & utilities</option><option>Shopping</option><option>Clothing & shoes</option><option>Books & education</option><option>Entertainment</option><option>Health</option><option>Personal care</option><option>Friends</option><option>Father</option><option>Mother</option><option>Family</option><option>Gifts & donations</option><option>Personal</option><option>Other</option></select></label></div><label>Paid with<select id="expense-account"><option>Cash / bank</option></select></label><label>What was it for?<input id="expense-note" type="text" maxlength="60" placeholder="e.g. Lunch with friends" required /></label><input id="expense-date" type="hidden" /><div class="form-hint"><span>Saved locally on this device</span><span id="daily-budget-hint">Daily budget ₹1,500</span></div><div class="form-actions"><button class="btn primary" type="submit">Add expense</button></div></form></div><div class="card"><div class="card-head"><div><h2>Today's pulse</h2><p class="subtle">How today is shaping up.</p></div></div><div id="daily-pulse"></div></div></div>
-          <div class="card"><div class="card-head"><div><h2>Spends for this day</h2><p class="subtle">You can remove an item if you logged it by mistake.</p></div></div><div class="table-wrap"><table><thead><tr><th>Expense</th><th>Category</th><th>Paid with</th><th>Time</th><th>Amount</th><th></th></tr></thead><tbody id="daily-table"></tbody></table></div></div>
-        </section>
-
         <section class="view" id="view-weekly">
-          <div class="page-head"><div><div class="eyebrow">Weekly overview</div><h1>This week, clearly.</h1><p class="subtle">See your rhythm across the last seven days and spot the categories doing the most work.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">+ Log a spend</button></div></div>
+          <div class="page-head"><div><div class="eyebrow">Weekly overview</div><h1>This week, clearly.</h1><p class="subtle">See your rhythm across the last seven days and spot the categories doing the most work.</p></div></div>
           <div class="stat-grid" id="weekly-stats"></div>
           <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Daily spend</h2><p class="subtle">The last seven days.</p></div></div><div class="bar-chart" id="weekly-chart"></div></div><div class="card"><div class="card-head"><div><h2>Where it went</h2><p class="subtle">Your weekly category mix.</p></div></div><div id="weekly-categories"></div></div></div>
           <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Weekly check-in</h2><p class="subtle">A quick read on your plan.</p></div></div><div id="weekly-checkin"></div></div><div class="card"><div class="card-head"><div><h2>Bills & reminders</h2><p class="subtle">Keep fixed commitments visible.</p></div><button class="btn small" id="mark-bill-btn">Mark paid</button></div><div id="bills-list"></div></div></div>
@@ -423,7 +410,7 @@
                 <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,.pdf,text/csv,text/tab-separated-values,application/json,application/pdf" />
                 <label>Paste statement text <span style="font-weight:500">(optional)</span><textarea id="statement-text" placeholder="Date,Description,Debit,Credit,Balance\n01/11/2026,Salary,,50000,50000\n02/11/2026,Groceries,1800,,48200"></textarea></label>
                 <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / Google Pay PDF supported</span><span>Parsed locally</span></div>
-                <div class="form-actions"><button class="btn primary" type="button" id="analyze-statement-btn">Import pasted statement</button><button class="btn" type="submit" id="import-statement-submit" style="display:none" disabled>Import rows</button></div>
+                <div class="form-actions"><button class="btn primary" type="button" id="analyze-statement-btn">Check pasted statement</button><button class="btn mint" type="submit" id="import-statement-submit" style="display:none" disabled>Confirm import</button></div>
               </form>
             </div>
             <div class="card">
@@ -441,7 +428,7 @@
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
           <div class="stat-grid" id="statement-stats"></div>
           <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Spend categories</h2><p class="subtle">Automatic categories from transaction descriptions.</p></div></div><div id="statement-categories"></div></div><div class="card"><div class="card-head"><div><h2>Latest balance</h2><p class="subtle">Uses the last balance in the imported statement when available.</p></div></div><div id="statement-balance-card"></div></div></div>
-          <div class="card"><div class="card-head"><div><h2>Imported transactions</h2><p class="subtle">Choose a category for any row. Changes update Overview, Monthly, and Insights.</p></div><div class="statement-toolbar"><label class="statement-filter">Display <select id="statement-display-filter"><option value="all">All transactions</option><option value="expense">Spending only</option><option value="income">Money received only</option></select></label><button class="btn small" id="recategorize-statements-btn" type="button">Re-categorize all</button></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Balance</th><th></th></tr></thead><tbody id="statement-table"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h2>Imported transactions</h2><p class="subtle">Correct a merchant or category here. Changes update Overview, Monthly, and Analytics.</p></div><div class="statement-toolbar"><label class="statement-filter">Display <select id="statement-display-filter"><option value="all">All transactions</option><option value="expense">Spending only</option><option value="income">Money received only</option><option value="transfer">Self transfers</option><option value="refund">Refunds</option><option value="cashback">Cashback</option><option value="cash withdrawal">Cash withdrawals</option></select></label><button class="btn small" id="recategorize-statements-btn" type="button">Re-categorize all</button></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Balance</th><th></th></tr></thead><tbody id="statement-table"></tbody></table></div></div>
         </section>
 
         <section class="view" id="view-insights">
@@ -513,9 +500,10 @@
     if (!state.categoryRules || typeof state.categoryRules !== 'object') state.categoryRules = {};
     if (!Array.isArray(state.recurring)) state.recurring = [];
     if (typeof state.billsPaid !== 'boolean') state.billsPaid = false;
-    let selectedDay = iso(today);
     let toastTimer;
     let statementPreviewRows = [];
+    let statementPreviewMeta = { sourceTotals: {}, duplicates: 0, review: 0, failedPages: [] };
+    let lastStatementImport = { imported: 0, duplicates: 0, total: 0 };
     let statementDraftDocument = null;
     let statementReplacementId = null;
     let statementSourceUrl = '';
@@ -548,7 +536,7 @@
       if (!db) return;
       try { db.transaction('statements', 'readwrite').objectStore('statements').delete(id); } catch (error) {}
     };
-    const statementFingerprintFor = row => row.fingerprint || [row.date || '', row.type || 'expense', number(row.amount), String(row.note || '').toLowerCase(), row.balance == null ? '' : number(row.balance)].join('|');
+    const statementFingerprintFor = row => row.upiId ? 'upi:' + String(row.upiId).replace(/[^a-z0-9]/gi, '').toLowerCase() : row.fingerprint || [row.date || '', row.type || 'expense', number(row.amount), String(row.note || '').toLowerCase(), row.balance == null ? '' : number(row.balance)].join('|');
     const migrateStatementStorage = () => {
       let changed = false;
       const legacyId = 'legacy-imported-statement';
@@ -625,10 +613,9 @@
     function setView(view) {
       document.querySelectorAll('.view').forEach(node => node.classList.toggle('active', node.id === `view-${view}`));
       document.querySelectorAll('[data-view]').forEach(node => node.classList.toggle('active', node.dataset.view === view));
-      const label = { overview:'Overview', transactions:'Transactions', analytics:'Analytics', budgets:'Budgets', daily:'Daily log', weekly:'Weekly', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', statement:'Bank statement', insights:'Insights' }[view];
+      const label = { overview:'Overview', transactions:'Transactions', analytics:'Analytics', budgets:'Budgets', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', statement:'Bank statement', insights:'Insights' }[view];
       document.getElementById('breadcrumb-view').textContent = label;
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (view === 'daily') renderDaily();
       if (view === 'weekly') renderWeekly();
       if (view === 'monthly') renderMonthly();
       if (view === 'transactions') renderTransactions();
@@ -636,7 +623,7 @@
       if (view === 'budgets') renderBudgets();
       if (view === 'goals') renderGoals();
       if (view === 'debts') renderDebts();
-      if (view === 'statement') renderStatement();
+      if (view === 'statement') { renderStatement(); renderStatementExtras(); updateRenderedStatementKinds('statement-table', statementRowsSorted(), 3, 4); }
       if (view === 'insights') renderInsights();
     }
 
@@ -764,6 +751,20 @@
 
     const kindLabel = kind => ({ income: 'Income', expense: 'Spending', refund: 'Refund', cashback: 'Cashback', transfer: 'Transfer', 'cash withdrawal': 'Cash withdrawal' }[kind] || 'Spending');
     const amountPrefix = kind => kind === 'income' || kind === 'refund' || kind === 'cashback' ? '+' : '-';
+    const updateRenderedStatementKinds = (targetId, rows, kindColumn = 3, amountColumn = 4) => {
+      const tableRows = [...document.querySelectorAll('#' + targetId + ' tr')];
+      tableRows.forEach((tableRow, index) => {
+        const row = rows[index];
+        if (!row) return;
+        const kind = transactionKind(row);
+        const cells = tableRow.querySelectorAll('td');
+        if (cells.length < 5) return;
+        cells[kindColumn].textContent = kindLabel(kind);
+        cells[kindColumn].className = kind === 'income' || kind === 'refund' || kind === 'cashback' ? 'statement-income' : 'statement-expense';
+        cells[amountColumn].textContent = amountPrefix(kind) + money(row.amount);
+        cells[amountColumn].className = kind === 'income' || kind === 'refund' || kind === 'cashback' ? 'statement-income' : 'statement-expense';
+      });
+    };
     const monthOptions = () => Array.from({ length: 6 }, (_, index) => monthKeyOffset(-index));
     const filteredTransactions = () => {
       const search = normalizedTransactionText(document.getElementById('transaction-search')?.value || '');
@@ -911,30 +912,6 @@
       showToast('CSV export ready');
     }
 
-    function renderDaily() {
-      const date = selectedDay;
-      refreshExpenseAccounts();
-      document.getElementById('daily-date').value = date;
-      document.getElementById('expense-date').value = date;
-      document.getElementById('daily-heading').textContent = fullDate(date).replace(/, 2026$/, '');
-      const rows = allExpenses().filter(row => row.date === date).sort((a,b) => b.time.localeCompare(a.time));
-      const spent = total(rows);
-      const monthBudgetDaily = Math.round(planningIncome() / 30);
-      document.getElementById('daily-budget-hint').textContent = `Daily guide ${money(monthBudgetDaily)}`;
-      document.getElementById('daily-summary').innerHTML = `<div class="summary-item"><div class="label">Spent today</div><strong>${money(spent)}</strong></div><div class="summary-item"><div class="label">Transactions</div><strong>${rows.length}</strong></div><div class="summary-item"><div class="label">Daily guide</div><strong>${money(Math.max(0, monthBudgetDaily - spent))} left</strong></div>`;
-      const ratio = pct(spent, monthBudgetDaily);
-      document.getElementById('daily-pulse').innerHTML = `<div class="metric-large">${ratio}%</div><div class="metric-caption">of your daily guide used</div><div style="height:18px"></div><div class="progress ${ratio > 100 ? 'coral' : ''}"><span style="width:${ratio}%"></span></div><div class="budget-foot"><span>${ratio > 100 ? 'Over today’s guide' : 'You are on track'}</span><span>${money(spent)} spent</span></div>`;
-      document.getElementById('daily-table').innerHTML = rows.length ? rows.map(row => `<tr><td><strong>${escapeHtml(row.note)}</strong>${row.source === 'statement' ? '<div class="subtle">Imported statement</div>' : ''}</td><td><span class="pill">${escapeHtml(row.category)}</span></td><td>${escapeHtml(row.account || 'Cash / bank')}</td><td class="subtle">${row.time}</td><td><strong>${money(row.amount)}</strong></td><td><button class="icon-btn" ${row.source === 'statement' ? `data-delete-statement="${row.id}"` : `data-delete-expense="${row.id}"`} aria-label="Delete expense">×</button></td></tr>`).join('') : '<tr><td colspan="6"><div class="empty">Nothing logged for this day yet.</div></td></tr>';
-    }
-
-    function refreshExpenseAccounts() {
-      const select = document.getElementById('expense-account');
-      if (!select) return;
-      const current = select.value;
-      const accounts = ['Cash / bank', ...state.debts.filter(item => item.type === 'Credit card' || item.type === 'Loan').map(item => item.name)];
-      select.innerHTML = [...new Set(accounts)].map(account => `<option>${escapeHtml(account)}</option>`).join('');
-      if (accounts.includes(current)) select.value = current;
-    }
 
     function renderWeekly() {
       const rows = weekExpenses();
@@ -1088,8 +1065,8 @@
       const text = String(note || '').toLowerCase();
       if (/refund|refunded|cashback|cash back|reward|reversal/.test(text)) return /cashback|cash back|reward/.test(text) ? 'cashback' : 'refund';
       if (/cash withdrawal|atm cash|cash withdraw|withdrawal/.test(text)) return 'cash withdrawal';
-      if (type === 'income') return 'income';
       if (/self transfer|own account|between accounts|internal transfer/.test(text)) return 'transfer';
+      if (type === 'income') return 'income';
       return 'expense';
     };
     const categoryForStatement = (note, type) => {
@@ -1247,7 +1224,92 @@
         return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: null, account: 'Google Pay statement', time: '00:00', order: index };
       }).filter(Boolean);
     };
+    const gpayMonthNumbers = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
+    const gpayDatePattern = /\b(?:\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s*20\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\s*,?\s*20\d{2}|20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)?\d{2})\b/i;
+    const gpayDateFromLine = line => {
+      const match = String(line || '').match(gpayDatePattern);
+      if (!match) return '';
+      const text = match[0].replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+      const dayFirst = text.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(20\d{2})$/);
+      const monthFirst = text.match(/^([A-Za-z]+)\s+(\d{1,2})\s+(20\d{2})$/);
+      if (dayFirst || monthFirst) {
+        const parts = dayFirst || monthFirst;
+        const month = gpayMonthNumbers[parts[2].toLowerCase()] || gpayMonthNumbers[parts[1].toLowerCase()];
+        const day = Number(dayFirst ? parts[1] : parts[2]);
+        const year = Number(parts[3]);
+        if (month && day >= 1 && day <= 31) return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      }
+      return parseStatementDate(text);
+    };
+    const gpayAmountFromBlock = lines => {
+      const source = lines.join(' ');
+      const currencyMatches = [...source.matchAll(/(?:\u20b9|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/gi)];
+      if (currencyMatches.length) {
+        const raw = currencyMatches[currencyMatches.length - 1][0];
+        const value = Number(raw.replace(/[^\d.-]/g, ''));
+        if (Number.isFinite(value) && value > 0) return value;
+      }
+      const candidates = [...source.replace(/\b\d{8,}\b/g, ' ').matchAll(/(?<![a-z])\d[\d,]*(?:\.\d{1,2})?(?![a-z])/gi)]
+        .map(match => Number(match[0].replace(/,/g, '')))
+        .filter(value => Number.isFinite(value) && value > 0 && !(value >= 1900 && value <= 2100));
+      return candidates.length ? candidates[candidates.length - 1] : 0;
+    };
+    const gpayUpiIdFromBlock = lines => {
+      const source = lines.join(' ');
+      const match = source.match(/(?:upi\s*(?:transaction\s*)?id|transaction\s*id)\s*[:#-]?\s*([a-z0-9-]{6,})/i);
+      return match ? match[1] : '';
+    };
+    const gpayStatementSummary = text => {
+      const source = String(text || '');
+      const sentMatch = source.match(/total\s+(?:sent|paid|outgoing)[\s:]*(?:\u20b9|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const receivedMatch = source.match(/total\s+(?:received|credited|incoming)[\s:]*(?:\u20b9|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      return { sent: sentMatch ? Number(sentMatch[1].replace(/,/g, '')) : null, received: receivedMatch ? Number(receivedMatch[1].replace(/,/g, '')) : null };
+    };
+    const statementIdentityFor = row => row.upiId ? 'upi:' + String(row.upiId).replace(/[^a-z0-9]/gi, '').toLowerCase() : 'fingerprint:' + statementFingerprintFor(row);
+    const parseGooglePayStatementRows = text => {
+      const source = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
+      if (!/(paid\s+to|received\s+from|self\s+transfer|upi\s*(?:transaction\s*)?id|total\s+sent|total\s+received)/i.test(source)) return [];
+      const lines = source.split(/\n+/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const blocks = [];
+      let block = [];
+      lines.forEach(line => {
+        if (gpayDateFromLine(line)) {
+          if (block.length) blocks.push(block);
+          block = [line];
+        } else if (block.length) block.push(line);
+      });
+      if (block.length) blocks.push(block);
+      return blocks.map((rawLines, index) => {
+        const date = gpayDateFromLine(rawLines[0]);
+        const amount = gpayAmountFromBlock(rawLines);
+        if (!date || !amount) return null;
+        const joined = rawLines.join(' ');
+        const firstLineRemainder = rawLines[0].replace(gpayDatePattern, '').trim();
+        const contentLines = [firstLineRemainder, ...rawLines.slice(1)].filter(Boolean);
+        const descriptor = contentLines.find(line => /^(?:paid\s+to|received\s+from|self\s+transfer\s+(?:to|from)|refund(?:ed)?|cashback|cash\s+back)\b/i.test(line));
+        const candidates = contentLines.filter(line => {
+          if (!line || line === rawLines[0] || gpayDateFromLine(line)) return false;
+          if (/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/i.test(line)) return false;
+          if (/(?:upi\s*(?:transaction\s*)?id|transaction\s*id)\s*[:#-]?/i.test(line)) return false;
+          if (/^(?:paid\s+by|received\s+in|bank\s+account|account\s+details?|canara\s+bank|hdfc\s+bank|sbi|icici\s+bank)\b/i.test(line)) return false;
+          if (/(?:\u20b9|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/i.test(line)) return false;
+          if (/^(?:google\s+pay|gpay|completed|successful|success|paid|received|sent|transaction|details?|statement|page\s+\d+)\b/i.test(line)) return false;
+          return !/^\d[\d,]*(?:\.\d{1,2})?$/.test(line);
+        });
+        const note = (descriptor || candidates[0] || 'Google Pay transaction').trim();
+        const upiId = gpayUpiIdFromBlock(rawLines);
+        const received = /^received\s+from\b/i.test(note);
+        const selfTransfer = /^self\s+transfer\b/i.test(note);
+        const type = received && !selfTransfer ? 'income' : 'expense';
+        const kind = selfTransfer ? 'transfer' : transactionKindFor(note, type);
+        const category = categoryForStatement(note, type);
+        const fingerprint = upiId ? 'upi:' + upiId.replace(/[^a-z0-9]/gi, '').toLowerCase() : [date, type, amount, note.toLowerCase(), ''].join('|');
+        return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, upiId, date, note, category, type, kind, merchant: merchantForRow({ note }), amount, balance: null, account: 'Google Pay statement', time: (joined.match(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/i) || ['00:00'])[0], order: index, needsReview: !descriptor || !upiId };
+      }).filter(Boolean);
+    };
     const normalizeStatementRows = text => {
+      const googlePay = parseGooglePayStatementRows(text);
+      if (googlePay.length) return googlePay;
       const structured = parseStatementRows(text).map(statementRowFromRaw).filter(Boolean);
       return structured.length ? structured : parseLooseStatementRows(text);
     };
@@ -1376,17 +1438,34 @@
       const submit = document.getElementById('import-statement-submit');
       if (!statementPreviewRows.length) {
         card.style.display = 'none';
+        submit.style.display = 'none';
         submit.disabled = true;
         statementStatBars(0, 0, 0);
         return;
       }
       const totals = statementTotals(statementPreviewRows);
       card.style.display = '';
+      submit.style.display = '';
       submit.disabled = false;
+      const existing = new Set(state.statementTransactions.map(statementIdentityFor));
+      const duplicates = statementPreviewRows.filter(row => existing.has(statementIdentityFor(row))).length;
+      const outgoing = total(statementPreviewRows.filter(isSpendingTransaction));
+      const incoming = total(statementPreviewRows.filter(row => transactionKind(row) === 'income'));
+      const selfTransfers = total(statementPreviewRows.filter(row => transactionKind(row) === 'transfer'));
+      const refunds = total(statementPreviewRows.filter(row => ['refund', 'cashback'].includes(transactionKind(row))));
+      const review = statementPreviewRows.filter(row => row.needsReview).length;
+      const sourceTotals = statementPreviewMeta.sourceTotals || {};
+      const sentCheck = sourceTotals.sent == null ? '' : ' Sent check: ' + money(outgoing) + ' vs ' + money(sourceTotals.sent) + (Math.abs(outgoing - sourceTotals.sent) < 1 ? ' matched.' : ' discrepancy.');
+      const receivedCheck = sourceTotals.received == null ? '' : ' Received check: ' + money(incoming) + ' vs ' + money(sourceTotals.received) + (Math.abs(incoming - sourceTotals.received) < 1 ? ' matched.' : ' discrepancy.');
+      statementPreviewMeta = { ...statementPreviewMeta, duplicates, review, calculated: { outgoing, incoming, selfTransfers, refunds } };
+      document.getElementById('statement-preview-note').textContent = statementPreviewRows.length + ' detected · ' + money(outgoing) + ' outgoing · ' + money(incoming) + ' incoming · ' + money(selfTransfers) + ' self transfers · ' + money(refunds) + ' refunds/cashback · ' + duplicates + ' duplicates · ' + review + ' need review.' + sentCheck + receivedCheck;
+      submit.textContent = duplicates === statementPreviewRows.length ? 'Confirm import (duplicates only)' : 'Confirm import (' + (statementPreviewRows.length - duplicates) + ' new)';
       document.getElementById('statement-preview-count').textContent = statementPreviewRows.length + ' rows';
       document.getElementById('statement-preview-note').textContent = (totals.salary ? money(totals.salary) + ' detected as salary' : 'No salary keyword detected') + ' · ' + money(totals.spent) + ' categorized as spending';
       document.getElementById('statement-preview-table').innerHTML = statementPreviewRows.slice(0, 80).map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong></td><td><span class="pill ' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? 'Received' : 'Spent') + '</span></td><td>' + escapeHtml(row.category) + '</td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td>' + (row.balance === null ? '—' : money(row.balance)) + '</td></tr>').join('') + (statementPreviewRows.length > 80 ? '<tr><td colspan="6" class="subtle">Showing the first 80 rows. All ' + statementPreviewRows.length + ' valid rows will be imported.</td></tr>' : '');
       statementStatBars(totals.received, totals.spent, totals.left);
+      updateRenderedStatementKinds('statement-preview-table', statementPreviewRows, 2, 4);
+      document.getElementById('statement-preview-note').textContent = statementPreviewRows.length + ' detected · ' + money(outgoing) + ' outgoing · ' + money(incoming) + ' incoming · ' + money(selfTransfers) + ' self transfers · ' + money(refunds) + ' refunds/cashback · ' + duplicates + ' duplicates · ' + review + ' need review.' + sentCheck + receivedCheck;
     }
     function renderStatement() {
       const rows = statementRowsSorted();
@@ -1408,7 +1487,7 @@
     const renderStatementExtras = () => {
       renderStatementLibrary();
       const filter = document.getElementById('statement-display-filter')?.value || 'all';
-      const rows = statementRowsSorted().filter(row => filter === 'all' || row.type === filter);
+      const rows = statementRowsSorted().filter(row => filter === 'all' || (filter === 'expense' ? isSpendingTransaction(row) : transactionKind(row) === filter));
       document.getElementById('statement-table').innerHTML = rows.length ? rows.map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(category => '<option value="' + escapeHtml(category) + '"' + (category === row.category ? ' selected' : '') + '>' + escapeHtml(category) + '</option>').join('') + '</select></td><td><span class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? 'Received' : 'Spent') + '</span></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td>' + (row.balance === null ? 'â€”' : money(row.balance)) + '</td><td><button class="icon-btn" data-delete-statement-row="' + escapeHtml(row.id) + '" aria-label="Delete imported row">Ã—</button></td></tr>').join('') : '<tr><td colspan="7"><div class="empty">No transactions match this display filter.</div></td></tr>';
     };
 
@@ -1443,7 +1522,7 @@
       const deleteBtn = event.target.closest('[data-delete-expense]');
       if (deleteBtn) {
         state.expenses = state.expenses.filter(row => String(row.id) !== String(deleteBtn.dataset.deleteExpense));
-        save(); renderAll(); renderDaily(); showToast('Expense removed');
+        save(); renderAll(); showToast('Expense removed');
       }
       const deleteStatement = event.target.closest('[data-delete-statement]');
       if (deleteStatement) {
@@ -1476,14 +1555,6 @@
       state.categoryRules[categoryRuleKey(row.note)] = categorySelect.value;
       save(); renderAll(); showToast('Category updated in your planner');
     });
-    document.getElementById('expense-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const amount = number(document.getElementById('expense-amount').value);
-      const note = document.getElementById('expense-note').value.trim();
-      if (!amount || !note) return;
-      state.expenses.push({ id: Date.now(), date: document.getElementById('expense-date').value || selectedDay, note, category: document.getElementById('expense-category').value, account: document.getElementById('expense-account').value, amount, time: new Intl.DateTimeFormat('en-GB', { hour:'2-digit', minute:'2-digit', hour12:false }).format(new Date()) });
-      save(); event.target.reset(); document.getElementById('expense-date').value = selectedDay; renderAll(); renderDaily(); showToast('Expense added to your plan');
-    });
     document.getElementById('goal-form').addEventListener('submit', event => {
       event.preventDefault();
       const name = document.getElementById('goal-name').value.trim();
@@ -1512,7 +1583,6 @@
       });
       save(); event.target.reset(); document.getElementById('debt-date').value = dayOffset(30); renderAll(); renderDebts(); showToast('Commitment added to your due list');
     });
-    document.getElementById('daily-date').addEventListener('change', event => { selectedDay = event.target.value || iso(today); renderDaily(); });
     ['transaction-search', 'transaction-type-filter', 'transaction-category-filter', 'transaction-from', 'transaction-to'].forEach(id => {
       const node = document.getElementById(id);
       node.addEventListener(node.tagName === 'SELECT' ? 'change' : 'input', renderTransactions);
@@ -1559,11 +1629,11 @@
       showToast('All financial data cleared');
     });
     document.getElementById('split-income').addEventListener('input', event => { state.income = number(event.target.value); save(); updateSplit(); renderOverview(); renderMonthly(); renderInsights(); renderDebts(); });
-    document.getElementById('quick-add-btn').addEventListener('click', () => { setView('daily'); setTimeout(() => document.getElementById('expense-amount').focus(), 150); });
     const analyzeStatementText = () => {
       if (!statementDraftDocument) statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: 'Pasted statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0 };
       statementDraftDocument.text = document.getElementById('statement-text').value;
       statementPreviewRows = normalizeStatementRows(document.getElementById('statement-text').value);
+      statementPreviewMeta = { sourceTotals: gpayStatementSummary(statementDraftDocument.text), duplicates: 0, review: statementPreviewRows.filter(row => row.needsReview).length, failedPages: statementDraftDocument.failedPages || [] };
       if (!statementPreviewRows.length) showToast('No valid transactions found. Check that each payment has a date and amount.');
       else showToast(statementPreviewRows.length + ' statement rows detected');
       renderStatementPreview();
@@ -1578,8 +1648,10 @@
         state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(statementReplacementId));
         deleteStatementFile(statementReplacementId);
       }
-      const existing = new Set(state.statementTransactions.map(row => row.fingerprint));
-      const fresh = rows.filter(row => !existing.has(row.fingerprint)).map(row => ({ ...row, statementId: documentMeta.id }));
+      const existing = new Set(state.statementTransactions.map(statementIdentityFor));
+      const fresh = rows.filter(row => !existing.has(statementIdentityFor(row))).map(row => ({ ...row, fingerprint: statementFingerprintFor(row), statementId: documentMeta.id }));
+      const duplicates = rows.length - fresh.length;
+      lastStatementImport = { imported: fresh.length, duplicates, total: rows.length };
       if (fresh.length || replacing) {
         documentMeta.rowCount = fresh.length;
         state.statementTransactions.push(...fresh);
@@ -1631,32 +1703,27 @@
         if (isPdf) await saveStatementFile(statementDraftDocument.id, file);
         document.getElementById('statement-text').value = extractedText;
         const rows = analyzeStatementText();
-        if (rows.length) {
-          const imported = importStatementRows(rows);
-          setView('overview');
-          showToast(imported ? imported + (isPdf ? ' PDF' : '') + ' transactions imported and categorized' : 'Those rows are already in your planner');
-        }
+        if (rows.length) setView('statement');
       } catch (error) {
         document.getElementById('statement-text').value = '';
         statementPreviewRows = [];
         statementDraftDocument = null;
         statementReplacementId = null;
         renderStatementPreview();
-        showToast('Could not read that file. Try copying its table into the text box.');
+        const detail = error && error.message ? ' ' + String(error.message).slice(0, 120) : '';
+        showToast('Could not read that file.' + detail + ' Try copying its table into the text box.');
       }
     });
     document.getElementById('analyze-statement-btn').addEventListener('click', () => {
       const rows = analyzeStatementText();
-      if (!rows.length) return;
-      const imported = importStatementRows(rows);
-      setView('overview');
-      showToast(imported ? imported + ' pasted transactions imported and categorized' : 'Those rows are already in your planner');
+      if (rows.length) setView('statement');
     });
     document.getElementById('statement-form').addEventListener('submit', event => {
       event.preventDefault();
       if (!statementPreviewRows.length) return;
       const imported = importStatementRows(statementPreviewRows);
-      showToast(imported ? imported + ' new transactions imported' : 'Those rows are already in your planner');
+      setView('overview');
+      showToast(imported ? imported + ' new transactions imported' + (lastStatementImport.duplicates ? '; ' + lastStatementImport.duplicates + ' duplicates skipped' : '') : 'No new transactions saved; ' + lastStatementImport.duplicates + ' duplicates skipped');
     });
     document.getElementById('jump-debt-form').addEventListener('click', () => { document.getElementById('debt-name').focus(); });
     document.getElementById('export-btn').addEventListener('click', () => {
@@ -1687,10 +1754,8 @@
     document.getElementById('mark-bill-btn').addEventListener('click', () => { state.billsPaid = !state.billsPaid; save(); renderWeekly(); showToast(state.billsPaid ? 'Bills marked as paid' : 'Bills moved back to due'); });
     document.getElementById('refresh-insights').addEventListener('click', () => { renderInsights(); showToast('Insights refreshed from your latest numbers'); });
 
-    function renderAll() { renderOverview(); renderTransactions(); renderAnalytics(); renderBudgets(); renderDaily(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderStatement(); renderStatementExtras(); renderInsights(); }
+    function renderAll() { renderOverview(); renderTransactions(); renderAnalytics(); renderBudgets(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderStatement(); renderStatementExtras(); updateRenderedStatementKinds('statement-table', statementRowsSorted().filter(row => { const filter = document.getElementById('statement-display-filter')?.value || 'all'; return filter === 'all' || (filter === 'expense' ? isSpendingTransaction(row) : transactionKind(row) === filter); }), 3, 4); renderStatementPreview(); renderInsights(); }
     document.querySelector('.eyebrow').textContent = new Intl.DateTimeFormat('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(today);
-    document.getElementById('daily-date').value = selectedDay;
-    document.getElementById('expense-date').value = selectedDay;
     document.getElementById('goal-date').value = dayOffset(90);
     document.getElementById('debt-date').value = dayOffset(30);
     recategorizeStatementTransactions();
