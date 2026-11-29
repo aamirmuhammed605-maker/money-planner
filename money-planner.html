@@ -964,7 +964,6 @@
           showToast(imported ? imported + ' PDF transactions imported and categorized' : 'Those PDF rows are already in your planner');
         }
         if (isPdf) return;
-        if (isPdf) showToast('PDF text extracted locally — review the preview before importing');
       } catch (error) {
         document.getElementById('statement-text').value = '';
         statementPreviewRows = [];
@@ -1023,7 +1022,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      navigator.serviceWorker.register('./sw.js?v=6').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=7').catch(() => {});
     }
     renderAll();
   </script>
