@@ -242,6 +242,23 @@
     .month-chip.active { border-color: var(--mint-3); background: #eef8ef; box-shadow: 0 0 0 2px rgba(60,174,121,.12); }
     .month-chip span, .month-chip small { display: block; color: var(--muted); font-size: 10px; }
     .month-chip strong { display: block; margin: 5px 0 3px; font-size: 14px; }
+    .filter-grid { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 10px; }
+    .ask-card { background: linear-gradient(115deg, #eef8ef, #ffffff); border-color: #cfe7d5; }
+    .ask-row { display: flex; gap: 9px; }
+    .ask-row input { flex: 1; }
+    .ask-answer { margin-top: 14px; padding: 13px 15px; border-radius: 11px; background: rgba(255,255,255,.78); color: var(--ink); font-size: 12px; min-height: 45px; }
+    .merchant-list { display: grid; gap: 2px; margin-top: 14px; max-height: 330px; overflow: auto; }
+    .merchant-row { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border: 0; border-bottom: 1px solid #eef2ed; background: transparent; color: var(--ink); text-align: left; }
+    .merchant-row:hover { color: var(--mint-3); }
+    .merchant-row strong { display: block; font-size: 12px; }
+    .merchant-row span { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .merchant-total { font-size: 12px; font-weight: 850; }
+    .merchant-detail { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .merchant-detail .activity-item { padding: 8px 0; }
+    .comparison-controls { display: flex; gap: 8px; min-width: 270px; }
+    .comparison-controls label { flex: 1; }
+    .privacy-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+    .privacy-actions .btn { min-width: 145px; }
     .statement-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .statement-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 800; }
     .statement-filter select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; }
@@ -257,6 +274,7 @@
       .section-grid { grid-template-columns: 1fr; }
       .insight-grid { grid-template-columns: 1fr 1fr; }
       .month-history { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 780px) {
       .sidebar { position: static; width: 100%; height: auto; padding: 16px; display: block; }
@@ -281,6 +299,8 @@
       .summary-strip { grid-template-columns: 1fr; }
       .insight-grid { grid-template-columns: 1fr; }
       .month-history { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-grid { grid-template-columns: 1fr; }
+      .ask-row, .comparison-controls { display: grid; grid-template-columns: 1fr; min-width: 0; }
       .ring-layout { display: block; }
       .ring { margin: 0 auto 17px; }
     }
@@ -293,23 +313,17 @@
       <div class="nav-label">Planner</div>
       <nav class="nav" aria-label="Primary navigation">
         <button class="nav-btn active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
-        <button class="nav-btn" data-view="statement"><span class="nav-icon">⇅</span>Bank statement</button>
-        <button class="nav-btn" data-view="daily"><span class="nav-icon">◷</span>Daily log</button>
-        <button class="nav-btn" data-view="weekly"><span class="nav-icon">▥</span>Weekly</button>
-        <button class="nav-btn" data-view="monthly"><span class="nav-icon">▦</span>Monthly</button>
+        <button class="nav-btn" data-view="transactions"><span class="nav-icon">⇅</span>Transactions</button>
+        <button class="nav-btn" data-view="analytics"><span class="nav-icon">◌</span>Analytics</button>
+        <button class="nav-btn" data-view="budgets"><span class="nav-icon">▥</span>Budgets</button>
         <button class="nav-btn" data-view="goals"><span class="nav-icon">◎</span>Goals</button>
-        <button class="nav-btn" data-view="debts"><span class="nav-icon">⌁</span>Bills & debt</button>
-        <button class="nav-btn" data-view="insights"><span class="nav-icon">✦</span>Insights</button>
       </nav>
       <div class="mobile-nav" aria-label="Mobile navigation">
         <button class="nav-btn active" data-view="overview">Overview</button>
-        <button class="nav-btn" data-view="statement">Bank statement</button>
-        <button class="nav-btn" data-view="daily">Daily</button>
-        <button class="nav-btn" data-view="weekly">Weekly</button>
-        <button class="nav-btn" data-view="monthly">Monthly</button>
+        <button class="nav-btn" data-view="transactions">Transactions</button>
+        <button class="nav-btn" data-view="analytics">Analytics</button>
+        <button class="nav-btn" data-view="budgets">Budgets</button>
         <button class="nav-btn" data-view="goals">Goals</button>
-        <button class="nav-btn" data-view="debts">Bills & debt</button>
-        <button class="nav-btn" data-view="insights">Insights</button>
       </div>
       <div class="sidebar-spacer"></div>
       <div class="offline-card"><strong>Private by design</strong><p>Your numbers stay on this device. No account, no subscription, no coach.</p></div>
@@ -319,7 +333,7 @@
     <main class="main">
       <header class="topbar">
         <div class="breadcrumb">Money Planner <span>/</span> <b id="breadcrumb-view">Overview</b></div>
-        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Export data</button><button class="btn" id="import-statement-btn">Bank statement</button><button class="btn primary" id="quick-add-btn">+ Add expense</button></div>
+        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Backup JSON</button><button class="btn" id="import-statement-btn">Upload statement</button><button class="btn primary" id="quick-add-btn">+ Add expense</button></div>
       </header>
 
       <div class="content">
@@ -332,12 +346,36 @@
             <div class="card"><div class="card-head"><div><h2>This month by category</h2><p class="subtle">All imported and logged spending in the current month.</p></div><button class="btn small" data-view="monthly">View six months</button></div><div id="overview-month-categories"></div></div>
             <div class="card"><div class="card-head"><div><h2>Budget health</h2><p class="subtle">Your monthly plan at a glance.</p></div><span class="pill" id="budget-status">On track</span></div><div id="budget-list"></div></div>
           </div>
+          <div class="card" style="margin-bottom:18px"><div class="card-head"><div><h2>Top merchants & people</h2><p class="subtle">Where your current-month spending went.</p></div><button class="btn small" data-view="analytics">Open analytics</button></div><div class="merchant-list" id="overview-merchants"></div></div>
           <div class="grid-2">
             <div class="card"><div class="card-head"><div><h2>Recent activity</h2><p class="subtle">Your latest logged transactions.</p></div><button class="btn small" data-view="daily">See all</button></div><div class="activity-list" id="recent-activity"></div></div>
             <div class="card split-card"><div class="card-head"><div><h2>Payday split</h2><p class="subtle">A simple 50 / 30 / 20 starting point.</p></div><span style="font-size:18px">₹</span></div><label style="color:#9ab0a8">Monthly take-home<input id="split-income" class="split-input" type="number" min="0" value="65000" /></label><div class="split-grid" id="split-grid"></div></div>
           </div>
           <div class="card"><div class="card-head"><div><h2>Savings goals</h2><p class="subtle">Small deposits add up.</p></div><button class="btn small" data-view="goals">Manage goals</button></div><div class="goal-list" id="overview-goals"></div></div>
           <div class="grid-2" style="margin-top:18px"><div class="card"><div class="card-head"><div><h2>Upcoming payments</h2><p class="subtle">Credit cards, loans, and bills due soon.</p></div><button class="btn small" data-view="debts">View all</button></div><div class="activity-list" id="overview-due-list"></div></div><div class="card"><div class="card-head"><div><h2>Debt snapshot</h2><p class="subtle">Know what is committed before you spend.</p></div></div><div id="overview-debt-summary"></div></div></div>
+        </section>
+
+        <section class="view" id="view-transactions">
+          <div class="page-head"><div><div class="eyebrow">Transactions</div><h1>Every payment, easy to find.</h1><p class="subtle">Search imported statements and manual entries together. Edit categories, inspect merchants, or export a clean CSV.</p></div><div class="page-head-actions"><button class="btn mint" data-view="statement">Upload statement</button><button class="btn" id="export-csv-btn">Export CSV</button></div></div>
+          <div class="stat-grid" id="transactions-stats"></div>
+          <div class="card"><div class="card-head"><div><h2>Find a transaction</h2><p class="subtle">Filters apply to the same local dataset used by Overview and Analytics.</p></div></div><div class="filter-grid"><label>Search<input id="transaction-search" type="search" placeholder="Merchant, person or description" /></label><label>Type<select id="transaction-type-filter"><option value="all">All types</option><option value="expense">Spending</option><option value="income">Income</option><option value="refund">Refunds</option><option value="cashback">Cashback</option><option value="transfer">Transfers</option><option value="cash withdrawal">Cash withdrawals</option></select></label><label>Category<select id="transaction-category-filter"><option value="all">All categories</option></select></label><label>From<input id="transaction-from" type="date" /></label><label>To<input id="transaction-to" type="date" /></label></div></div>
+          <div class="card"><div class="card-head"><div><h2>All transactions</h2><p class="subtle" id="transaction-count-note">Your imported and manual entries.</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Merchant / recipient</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th></th></tr></thead><tbody id="all-transactions-table"></tbody></table></div></div>
+        </section>
+
+        <section class="view" id="view-analytics">
+          <div class="page-head"><div><div class="eyebrow">Analytics</div><h1>Understand your money.</h1><p class="subtle">Simple patterns from your real imported transactions—no invented figures and no judgement.</p></div><div class="page-head-actions"><button class="btn mint" data-view="statement">Upload statement</button></div></div>
+          <div class="card ask-card"><div class="card-head"><div><div class="eyebrow">Ask Your Money</div><h2>Ask a plain-language question</h2><p class="subtle">Try “How much did I spend on food this month?” or “How much did I pay Rahul?”</p></div></div><div class="ask-row"><input id="ask-money-input" type="search" placeholder="Ask about your imported transactions" /><button class="btn primary" id="ask-money-btn" type="button">Ask</button></div><div class="ask-answer" id="ask-money-answer">Your answer will be calculated from the transactions saved on this device.</div></div>
+          <div class="stat-grid" id="analytics-stats"></div>
+          <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Top merchants & people</h2><p class="subtle">Click a name to see its transactions.</p></div></div><input id="merchant-search" type="search" placeholder="Search merchants or recipients" /><div class="merchant-list" id="merchant-list"></div><div id="merchant-detail"></div></div><div class="card"><div class="card-head"><div><h2>Your spending habits</h2><p class="subtle">Friendly observations from this month.</p></div></div><div id="spending-habits"></div></div></div>
+          <div class="card"><div class="card-head"><div><h2>Compare months</h2><p class="subtle">Compare any two of the last six months. Empty or partial months are labelled clearly.</p></div><div class="comparison-controls"><label>Month A<select id="compare-month-a"></select></label><label>Month B<select id="compare-month-b"></select></label></div></div><div class="stat-grid" id="comparison-stats"></div><div class="table-wrap"><table><thead><tr><th>Category</th><th id="compare-heading-a">Month A</th><th id="compare-heading-b">Month B</th><th>Change</th></tr></thead><tbody id="comparison-table"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h2>Recurring payments</h2><p class="subtle">Possible repeats are suggestions until you confirm them.</p></div></div><div id="recurring-list"></div></div>
+        </section>
+
+        <section class="view" id="view-budgets">
+          <div class="page-head"><div><div class="eyebrow">Budgets</div><h1>Give each category a limit.</h1><p class="subtle">Budgets are optional planning guides, never your actual bank balance.</p></div><div class="page-head-actions"><button class="btn primary" id="save-budgets-btn" type="button">Save budgets</button></div></div>
+          <div class="stat-grid" id="budget-dashboard"></div>
+          <div class="card"><div class="card-head"><div><h2>Monthly category budgets</h2><p class="subtle">Set zero for categories you do not want to track.</p></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Monthly limit</th><th>This month spent</th><th>Status</th></tr></thead><tbody id="budget-editor-table"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h2>Privacy & backup</h2><p class="subtle">Your financial data stays in this browser unless you choose to export it.</p></div></div><div class="privacy-actions"><button class="btn" id="restore-json-btn" type="button">Restore JSON backup</button><input class="statement-file" id="restore-json-file" type="file" accept="application/json,.json" /><button class="btn danger-btn" id="clear-all-data-btn" type="button">Clear all financial data</button></div><p class="subtle" style="margin:14px 0 0;font-size:11px">Calculated available money is different from an actual bank balance. The planner never asks for UPI PINs, OTPs, banking passwords, or bank login access.</p></div>
         </section>
 
         <section class="view" id="view-daily">
@@ -452,6 +490,7 @@
       'Personal': 0,
       'Other': 0
     };
+    const financeCategories = ['Food & Dining', 'Groceries', 'Shopping', 'Travel & Transport', 'Entertainment', 'Subscriptions', 'Education', 'Bills & Utilities', 'Healthcare', 'Personal', 'Friends & Family', 'Transfers', 'Cash Withdrawals', 'Income', 'Refunds & Cashback', 'Other'];
     const seed = {
       income: 0,
       budgets: { ...defaultBudgets },
@@ -460,7 +499,9 @@
       statementDocuments: [],
       goals: [],
       debts: [],
-      billsPaid: false
+      billsPaid: false,
+      categoryRules: {},
+      recurring: []
     };
     let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || seed;
     state.budgets = { ...defaultBudgets, ...(state.budgets || {}) };
@@ -469,6 +510,8 @@
     if (!Array.isArray(state.statementDocuments)) state.statementDocuments = [];
     if (!Array.isArray(state.goals)) state.goals = [];
     if (!Array.isArray(state.debts)) state.debts = [];
+    if (!state.categoryRules || typeof state.categoryRules !== 'object') state.categoryRules = {};
+    if (!Array.isArray(state.recurring)) state.recurring = [];
     if (typeof state.billsPaid !== 'boolean') state.billsPaid = false;
     let selectedDay = iso(today);
     let toastTimer;
@@ -477,10 +520,12 @@
     let statementReplacementId = null;
     let statementSourceUrl = '';
     let selectedMonthKey = iso(today).slice(0, 7);
+    let compareMonthA = '';
+    let compareMonthB = '';
 
     const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const statementDocumentFor = id => state.statementDocuments.find(document => String(document.id) === String(id));
-    const statementCategoryOptions = () => [...new Set([...Object.keys(state.budgets), 'Salary', 'Other income'])];
+    const statementCategoryOptions = () => categoryOptions();
     const openStatementFileDb = () => new Promise(resolve => {
       if (!window.indexedDB) return resolve(null);
       const request = window.indexedDB.open('money-planner-files', 1);
@@ -511,7 +556,7 @@
       if (oldImportedExpenses.length) {
         const existing = new Set(state.statementTransactions.map(statementFingerprintFor));
         oldImportedExpenses.forEach((row, index) => {
-          const converted = { ...row, id: row.id || `statement-legacy-${Date.now()}-${index}`, fingerprint: statementFingerprintFor(row), type: row.type || 'expense', balance: row.balance == null ? null : row.balance, statementId: row.statementId || legacyId, account: row.account || 'Bank statement', time: row.time || '00:00' };
+          const converted = { ...row, id: row.id || `statement-legacy-${Date.now()}-${index}`, fingerprint: statementFingerprintFor(row), type: row.type || 'expense', kind: row.kind || (row.type === 'income' ? 'income' : 'expense'), merchant: row.merchant || String(row.note || 'Unidentified').slice(0, 38), balance: row.balance == null ? null : row.balance, statementId: row.statementId || legacyId, account: row.account || 'Bank statement', time: row.time || '00:00' };
           if (!existing.has(converted.fingerprint)) {
             state.statementTransactions.push(converted);
             existing.add(converted.fingerprint);
@@ -535,7 +580,7 @@
       if (changed) save();
     };
     migrateStatementStorage();
-    const importedExpenses = () => state.statementTransactions.filter(row => row.type === 'expense').map(row => ({ ...row, source: 'statement', time: row.time || '00:00', account: row.account || 'Bank statement' }));
+    const importedExpenses = () => state.statementTransactions.filter(isSpendingTransaction).map(row => ({ ...row, source: 'statement', time: row.time || '00:00', account: row.account || 'Bank statement' }));
     const allExpenses = () => [...state.expenses, ...importedExpenses()];
     const currentMonthKey = () => iso(today).slice(0, 7);
     const monthKeyOffset = offset => { const d = new Date(today.getFullYear(), today.getMonth() + offset, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -543,6 +588,20 @@
     const monthExpensesFor = key => allExpenses().filter(e => String(e.date || '').slice(0, 7) === key);
     const monthIncomeFor = key => total(state.statementTransactions.filter(row => row.type === 'income' && String(row.date || '').slice(0, 7) === key));
     const monthExpenses = () => monthExpensesFor(currentMonthKey());
+    const transactionKind = row => row.kind || (row.type === 'income' ? 'income' : 'expense');
+    const isSpendingTransaction = row => ['expense', 'cash withdrawal'].includes(transactionKind(row));
+    const normalizedTransactionText = value => String(value || '').toLowerCase().replace(/upi\/?|paytm|google pay|gpay|phonepe|transaction|ref(?:erence)?/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const merchantForRow = row => {
+      if (row.merchant) return row.merchant;
+      const source = String(row.note || '').replace(/\b(?:upi|paid|payment|sent|transfer(?:red)?|to|from|via|ref(?:erence)?|txn|id)\b/gi, ' ').replace(/[0-9]{6,}/g, ' ').replace(/[^a-zA-Z0-9&.' -]/g, ' ').replace(/\s+/g, ' ').trim();
+      const clean = source.split(/\s{2,}/)[0].trim() || 'Unidentified';
+      return clean.length > 38 ? clean.slice(0, 38).trim() : clean;
+    };
+    const allTransactions = () => [
+      ...state.statementTransactions.map(row => ({ ...row, source: 'statement', kind: transactionKind(row), merchant: merchantForRow(row) })),
+      ...state.expenses.map(row => ({ ...row, source: 'manual', kind: 'expense', merchant: merchantForRow(row), account: row.account || 'Cash / bank' }))
+    ].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
+    const categoryOptions = () => [...new Set([...financeCategories, ...Object.keys(state.budgets), ...state.statementTransactions.map(row => row.category).filter(Boolean), 'Salary', 'Other income'])];
     const weekExpenses = () => allExpenses().filter(e => e.date >= dayOffset(-6) && e.date <= iso(today));
     const monthIncome = () => total(state.statementTransactions.filter(row => row.type === 'income' && row.date.slice(0, 7) === iso(today).slice(0, 7)));
     const planningIncome = () => number(state.income) || monthIncome();
@@ -566,12 +625,15 @@
     function setView(view) {
       document.querySelectorAll('.view').forEach(node => node.classList.toggle('active', node.id === `view-${view}`));
       document.querySelectorAll('[data-view]').forEach(node => node.classList.toggle('active', node.dataset.view === view));
-      const label = { overview:'Overview', daily:'Daily log', weekly:'Weekly', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', statement:'Bank statement', insights:'Insights' }[view];
+      const label = { overview:'Overview', transactions:'Transactions', analytics:'Analytics', budgets:'Budgets', daily:'Daily log', weekly:'Weekly', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', statement:'Bank statement', insights:'Insights' }[view];
       document.getElementById('breadcrumb-view').textContent = label;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (view === 'daily') renderDaily();
       if (view === 'weekly') renderWeekly();
       if (view === 'monthly') renderMonthly();
+      if (view === 'transactions') renderTransactions();
+      if (view === 'analytics') renderAnalytics();
+      if (view === 'budgets') renderBudgets();
       if (view === 'goals') renderGoals();
       if (view === 'debts') renderDebts();
       if (view === 'statement') renderStatement();
@@ -585,6 +647,27 @@
       const spent = total(rows);
       const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
       target.innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, spent) + '% of this month</span><span>' + rows.filter(row => row.category === category).length + ' rows</span></div></div>').join('') : '<div class="empty">No spending imported or logged for this month yet.</div>';
+    }
+
+    const merchantGroups = (rows, search = '') => {
+      const needle = normalizedTransactionText(search);
+      const groups = {};
+      rows.filter(isSpendingTransaction).forEach(row => {
+        const merchant = merchantForRow(row) || 'Unidentified';
+        if (needle && !normalizedTransactionText(merchant).includes(needle)) return;
+        if (!groups[merchant]) groups[merchant] = { merchant, total: 0, count: 0, rows: [] };
+        groups[merchant].total += number(row.amount);
+        groups[merchant].count += 1;
+        groups[merchant].rows.push(row);
+      });
+      return Object.values(groups).sort((a, b) => b.total - a.total);
+    };
+
+    function renderMerchantList(targetId, rows, search = '') {
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const groups = merchantGroups(rows, search).slice(0, 12);
+      target.innerHTML = groups.length ? groups.map(group => '<button class="merchant-row" type="button" data-merchant="' + escapeHtml(group.merchant) + '"><span><strong>' + escapeHtml(group.merchant) + '</strong><span>' + group.count + ' transaction' + (group.count === 1 ? '' : 's') + '</span></span><span class="merchant-total">' + money(group.total) + '</span></button>').join('') : '<div class="empty">No matching merchants or people yet.</div>';
     }
 
     function renderOverview() {
@@ -602,6 +685,7 @@
         renderStat('Savings rate', `${savingsRate}%`, savingsRate >= 20 ? 'On your 20% target' : 'Room to improve', '✦', savingsRate < 20)
       ].join('');
       renderOverviewMonthCategories();
+      renderMerchantList('overview-merchants', month);
       const budgetRows = Object.entries(state.budgets).filter(([, budget]) => budget > 0);
       document.getElementById('budget-list').innerHTML = budgetRows.slice(0, 5).map(([category, budget], index) => {
         const actual = categoryTotal(month, category);
@@ -676,6 +760,155 @@
         const next = [...state.goals].sort((a,b) => pct(b.saved,b.target)-pct(a.saved,a.target))[0];
         document.getElementById('goal-snapshot').innerHTML = next ? `<div class="metric-large">${pct(next.saved, next.target)}%</div><div class="metric-caption">${escapeHtml(next.name)} is your closest goal.</div><div style="height:22px"></div><div class="budget-label"><span>${money(next.saved)} saved</span><span>${money(next.target)} target</span></div><div class="progress"><span style="width:${pct(next.saved,next.target)}%"></span></div>` : '<div class="empty">Create your first goal to see a snapshot here.</div>';
       }
+    }
+
+    const kindLabel = kind => ({ income: 'Income', expense: 'Spending', refund: 'Refund', cashback: 'Cashback', transfer: 'Transfer', 'cash withdrawal': 'Cash withdrawal' }[kind] || 'Spending');
+    const amountPrefix = kind => kind === 'income' || kind === 'refund' || kind === 'cashback' ? '+' : '-';
+    const monthOptions = () => Array.from({ length: 6 }, (_, index) => monthKeyOffset(-index));
+    const filteredTransactions = () => {
+      const search = normalizedTransactionText(document.getElementById('transaction-search')?.value || '');
+      const type = document.getElementById('transaction-type-filter')?.value || 'all';
+      const category = document.getElementById('transaction-category-filter')?.value || 'all';
+      const from = document.getElementById('transaction-from')?.value || '';
+      const to = document.getElementById('transaction-to')?.value || '';
+      return allTransactions().filter(row => {
+        const kind = transactionKind(row);
+        const haystack = normalizedTransactionText([row.note, row.merchant, row.account, row.category].join(' '));
+        return (!search || haystack.includes(search)) && (type === 'all' || kind === type) && (category === 'all' || row.category === category) && (!from || row.date >= from) && (!to || row.date <= to);
+      });
+    };
+
+    function renderTransactions() {
+      const categoryFilter = document.getElementById('transaction-category-filter');
+      if (!categoryFilter) return;
+      const currentCategory = categoryFilter.value;
+      categoryFilter.innerHTML = '<option value="all">All categories</option>' + categoryOptions().filter(category => !['Salary', 'Other income'].includes(category)).map(category => '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>').join('');
+      categoryFilter.value = categoryOptions().includes(currentCategory) ? currentCategory : 'all';
+      const rows = filteredTransactions();
+      const spending = rows.filter(isSpendingTransaction);
+      document.getElementById('transactions-stats').innerHTML = [renderStat('Shown', String(rows.length), 'matching transactions', '№'), renderStat('Received', money(total(rows.filter(row => transactionKind(row) === 'income'))), 'income rows', '+'), renderStat('Spent', money(total(spending)), 'spending rows', '↘'), renderStat('Merchants', String(new Set(spending.map(merchantForRow)).size), 'people and businesses', '◎')].join('');
+      document.getElementById('transaction-count-note').textContent = rows.length + ' transaction' + (rows.length === 1 ? '' : 's') + ' match the current filters.';
+      document.getElementById('all-transactions-table').innerHTML = rows.length ? rows.map(row => {
+        const kind = transactionKind(row);
+        const category = row.source === 'statement' ? '<select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + categoryOptions().map(option => '<option value="' + escapeHtml(option) + '"' + (option === row.category ? ' selected' : '') + '>' + escapeHtml(option) + '</option>').join('') + '</select>' : '<span class="pill">' + escapeHtml(row.category || 'Other') + '</span>';
+        const remove = row.source === 'statement' ? 'data-delete-statement-row="' + escapeHtml(row.id) + '"' : 'data-delete-expense="' + escapeHtml(row.id) + '"';
+        return '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(merchantForRow(row)) + '</strong></td><td><div>' + escapeHtml(row.note || 'Unidentified') + '</div><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td>' + category + '</td><td><span class="' + (kind === 'income' || kind === 'refund' || kind === 'cashback' ? 'statement-income' : 'statement-expense') + '">' + kindLabel(kind) + '</span></td><td class="' + (kind === 'income' || kind === 'refund' || kind === 'cashback' ? 'statement-income' : 'statement-expense') + '">' + amountPrefix(kind) + money(row.amount) + '</td><td><button class="icon-btn" ' + remove + ' aria-label="Delete transaction">×</button></td></tr>';
+      }).join('') : '<tr><td colspan="7"><div class="empty">No transactions match these filters.</div></td></tr>';
+    }
+
+    const spendingRowsForMonth = key => allTransactions().filter(row => String(row.date || '').slice(0, 7) === key && isSpendingTransaction(row));
+    const recurringCandidates = () => {
+      const groups = {};
+      allTransactions().filter(isSpendingTransaction).forEach(row => {
+        const merchant = merchantForRow(row);
+        if (!groups[merchant]) groups[merchant] = [];
+        groups[merchant].push(row);
+      });
+      return Object.values(groups).map(rows => {
+        const sorted = rows.slice().sort((a, b) => a.date.localeCompare(b.date));
+        const gaps = sorted.slice(1).map((row, index) => Math.round((new Date(row.date + 'T12:00:00') - new Date(sorted[index].date + 'T12:00:00')) / 86400000));
+        const averageGap = gaps.length ? Math.round(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length) : 0;
+        const regular = sorted.length >= 2 && (averageGap >= 20 && averageGap <= 40 || sorted.length >= 3 && averageGap >= 5 && averageGap <= 10);
+        return { merchant: merchantForRow(sorted[0]), rows: sorted, averageAmount: Math.round(total(sorted) / sorted.length), averageGap, regular };
+      }).filter(candidate => candidate.regular && !state.recurring.some(item => item.merchant === candidate.merchant && item.dismissed)).sort((a, b) => b.averageAmount - a.averageAmount);
+    };
+
+    function renderRecurring() {
+      const target = document.getElementById('recurring-list');
+      if (!target) return;
+      const candidates = recurringCandidates();
+      target.innerHTML = candidates.length ? candidates.slice(0, 12).map(candidate => {
+        const last = candidate.rows[candidate.rows.length - 1];
+        const next = new Date(last.date + 'T12:00:00');
+        next.setDate(next.getDate() + candidate.averageGap);
+        const nextDate = iso(next);
+        return '<div class="activity-item"><div class="activity-icon">↻</div><div><div class="activity-title">' + escapeHtml(candidate.merchant) + '</div><div class="activity-meta">Possible recurring · ' + money(candidate.averageAmount) + ' average · ' + candidate.rows.length + ' payments · last ' + readableDate(last.date) + ' · next around ' + readableDate(nextDate) + '</div></div><div class="page-head-actions"><button class="btn small mint" data-confirm-recurring="' + escapeHtml(candidate.merchant) + '">Confirm</button><button class="icon-btn" data-dismiss-recurring="' + escapeHtml(candidate.merchant) + '" aria-label="Dismiss recurring payment">×</button></div></div>';
+      }).join('') : '<div class="empty">No recurring pattern is strong enough yet. Two or more similarly timed payments will appear here as suggestions.</div>';
+    }
+
+    function renderAnalytics() {
+      const currentRows = allTransactions().filter(row => String(row.date || '').slice(0, 7) === currentMonthKey());
+      const spending = currentRows.filter(isSpendingTransaction);
+      const spent = total(spending);
+      const groups = merchantGroups(currentRows);
+      const topCategory = Object.entries(Object.fromEntries(financeCategories.map(category => [category, total(spending.filter(row => row.category === category))]))).sort((a, b) => b[1] - a[1])[0];
+      const activeDays = Object.entries(spending.reduce((map, row) => { map[row.date] = (map[row.date] || 0) + 1; return map; }, {})).sort((a, b) => b[1] - a[1]);
+      document.getElementById('analytics-stats').innerHTML = [renderStat('Spent this month', money(spent), spending.length + ' spending rows', '↘'), renderStat('Average per day', money(Math.round(spent / Math.max(new Date().getDate(), 1))), 'based on this month', '◷'), renderStat('Top category', topCategory && topCategory[1] ? topCategory[0] : 'None yet', topCategory && topCategory[1] ? money(topCategory[1]) : 'Import a statement', '✦'), renderStat('Most used merchant', groups[0] ? groups[0].merchant : 'None yet', groups[0] ? groups[0].count + ' payments' : 'No spending rows', '◎')].join('');
+      renderMerchantList('merchant-list', currentRows, document.getElementById('merchant-search')?.value || '');
+      const biggest = spending.slice().sort((a, b) => b.amount - a.amount)[0];
+      const expensiveDay = Object.entries(spending.reduce((map, row) => { map[row.date] = (map[row.date] || 0) + number(row.amount); return map; }, {})).sort((a, b) => b[1] - a[1])[0];
+      const habits = [
+        topCategory && topCategory[1] ? topCategory[0] + ' is your biggest spending category this month at ' + money(topCategory[1]) + '.' : 'Import a statement to discover your biggest category.',
+        groups[0] ? 'You paid ' + escapeHtml(groups[0].merchant) + ' ' + groups[0].count + ' time' + (groups[0].count === 1 ? '' : 's') + ' this month.' : 'Your most frequently used merchant will appear here.',
+        biggest ? 'Your biggest single payment was ' + money(biggest.amount) + ' to ' + escapeHtml(merchantForRow(biggest)) + '.' : 'Your biggest payment will appear after import.',
+        expensiveDay ? 'Your most expensive day was ' + readableDate(expensiveDay[0], { day: 'numeric', month: 'short' }) + ' at ' + money(expensiveDay[1]) + '.' : 'Your expensive day will appear after import.',
+        activeDays[0] ? 'Your most active spending day had ' + activeDays[0][1] + ' payments.' : 'Your active spending day will appear after import.'
+      ];
+      document.getElementById('spending-habits').innerHTML = habits.map(text => '<div class="budget-row"><div class="budget-label"><span>' + text + '</span></div></div>').join('') || '<div class="empty">No patterns yet.</div>';
+      const months = monthOptions();
+      const selectA = document.getElementById('compare-month-a');
+      const selectB = document.getElementById('compare-month-b');
+      if (!compareMonthA || !months.includes(compareMonthA)) compareMonthA = months[1] || months[0];
+      if (!compareMonthB || !months.includes(compareMonthB)) compareMonthB = months[0];
+      selectA.innerHTML = months.map(key => '<option value="' + key + '">' + escapeHtml(monthLabel(key)) + '</option>').join('');
+      selectB.innerHTML = selectA.innerHTML;
+      selectA.value = compareMonthA; selectB.value = compareMonthB;
+      renderMonthComparison();
+      renderRecurring();
+    }
+
+    function renderMonthComparison() {
+      const rowsA = allTransactions().filter(row => String(row.date || '').slice(0, 7) === compareMonthA);
+      const rowsB = allTransactions().filter(row => String(row.date || '').slice(0, 7) === compareMonthB);
+      const spendA = total(rowsA.filter(isSpendingTransaction));
+      const spendB = total(rowsB.filter(isSpendingTransaction));
+      document.getElementById('compare-heading-a').textContent = monthLabel(compareMonthA);
+      document.getElementById('compare-heading-b').textContent = monthLabel(compareMonthB);
+      const difference = spendB - spendA;
+      document.getElementById('comparison-stats').innerHTML = [renderStat(monthLabel(compareMonthA) + ' spent', money(spendA), rowsA.length + ' total rows', '↘'), renderStat(monthLabel(compareMonthB) + ' spent', money(spendB), rowsB.length + ' total rows', '↘'), renderStat('Change', (difference > 0 ? '+' : '') + money(difference), difference > 0 ? 'spending increased' : difference < 0 ? 'spending decreased' : 'no change', difference > 0 ? '↑' : '↓', difference > 0)].join('');
+      const categories = [...new Set([...financeCategories, ...rowsA.map(row => row.category), ...rowsB.map(row => row.category)])].filter(Boolean);
+      document.getElementById('comparison-table').innerHTML = categories.map(category => { const amountA = total(rowsA.filter(row => isSpendingTransaction(row) && row.category === category)); const amountB = total(rowsB.filter(row => isSpendingTransaction(row) && row.category === category)); const change = amountB - amountA; return '<tr><td><strong>' + escapeHtml(category) + '</strong></td><td>' + money(amountA) + '</td><td>' + money(amountB) + '</td><td class="' + (change > 0 ? 'statement-expense' : 'statement-income') + '">' + (change > 0 ? '+' : '') + money(change) + '</td></tr>'; }).join('') || '<tr><td colspan="4"><div class="empty">No comparable spending rows yet.</div></td></tr>';
+    }
+
+    function renderBudgets() {
+      const monthRows = monthExpenses();
+      const categories = [...new Set([...financeCategories, ...Object.keys(state.budgets)])].filter(category => !['Income', 'Salary', 'Other income'].includes(category));
+      const totalBudget = total(categories.map(category => ({ amount: state.budgets[category] || 0 })));
+      const totalSpent = total(monthRows);
+      document.getElementById('budget-dashboard').innerHTML = [renderStat('Allocated', money(totalBudget), 'monthly category limits', '◎'), renderStat('Spent', money(totalSpent), 'current month', '↘'), renderStat('Unallocated', money(Math.max(0, totalBudget - totalSpent)), 'planning room', '◌'), renderStat('Tracked categories', String(categories.filter(category => number(state.budgets[category]) > 0).length), 'with a budget set', '✦')].join('');
+      document.getElementById('budget-editor-table').innerHTML = categories.map(category => { const budget = number(state.budgets[category]); const spent = categoryTotal(monthRows, category); const ratio = budget ? Math.round(spent / budget * 100) : 0; const status = !budget ? 'Not set' : ratio > 100 ? 'Over budget' : ratio >= 80 ? 'Nearly full' : 'On track'; return '<tr><td><strong>' + escapeHtml(category) + '</strong></td><td><input type="number" min="0" step="100" value="' + budget + '" data-budget-input="' + escapeHtml(category) + '" aria-label="Budget for ' + escapeHtml(category) + '" /></td><td>' + money(spent) + '</td><td><span class="pill" style="color:' + (status === 'Over budget' ? '#c86f50' : 'var(--mint-3)') + '">' + status + (budget ? ' · ' + ratio + '%' : '') + '</span></td></tr>'; }).join('');
+    }
+
+    function answerMoneyQuestion(question) {
+      const text = String(question || '').toLowerCase().trim();
+      if (!text) return 'Ask me something about spending, income, a category, a merchant, or a month.';
+      let monthKey = currentMonthKey();
+      const monthMatch = monthOptions().find(key => text.includes(monthLabel(key).split(' ')[0].toLowerCase())) || (text.includes('last month') ? monthKeyOffset(-1) : monthKey);
+      monthKey = monthMatch;
+      const rows = allTransactions().filter(row => String(row.date || '').slice(0, 7) === monthKey);
+      const spending = rows.filter(isSpendingTransaction);
+      const categoryMatch = financeCategories.find(category => text.includes(category.toLowerCase().split(' & ')[0]) || text.includes(category.toLowerCase()));
+      const nameMatch = merchantGroups(allTransactions()).find(group => text.includes(normalizedTransactionText(group.merchant)) && normalizedTransactionText(group.merchant));
+      if (/biggest|largest|highest/.test(text) && /expense|payment|spend/.test(text)) { const biggest = spending.slice().sort((a, b) => b.amount - a.amount)[0]; return biggest ? 'Your biggest payment in ' + monthLabel(monthKey) + ' was ' + money(biggest.amount) + ' to ' + merchantForRow(biggest) + ' on ' + readableDate(biggest.date) + '.' : 'I do not have a spending transaction for ' + monthLabel(monthKey) + '.'; }
+      if (nameMatch) { const nameRows = allTransactions().filter(row => merchantForRow(row) === nameMatch.merchant && isSpendingTransaction(row) && String(row.date || '').slice(0, 7) === monthKey); return nameRows.length ? 'You paid ' + nameMatch.merchant + ' ' + nameRows.length + ' time' + (nameRows.length === 1 ? '' : 's') + ' in ' + monthLabel(monthKey) + ', totaling ' + money(total(nameRows)) + '.' : 'I found ' + nameMatch.merchant + ', but not in ' + monthLabel(monthKey) + '.'; }
+      if (categoryMatch) { const categoryRows = spending.filter(row => row.category.toLowerCase().includes(categoryMatch.toLowerCase().split(' & ')[0])); return 'You spent ' + money(total(categoryRows)) + ' on ' + categoryMatch + ' in ' + monthLabel(monthKey) + ' across ' + categoryRows.length + ' transaction' + (categoryRows.length === 1 ? '' : 's') + '.'; }
+      if (/income|received|salary|money came in/.test(text)) return 'You received ' + money(total(rows.filter(row => transactionKind(row) === 'income'))) + ' in ' + monthLabel(monthKey) + '.';
+      if (/subscription/.test(text)) { const subscriptions = recurringCandidates().filter(candidate => /subscription|premium|netflix|spotify|youtube|mobile|internet/.test(candidate.merchant.toLowerCase())); return subscriptions.length ? 'Possible subscriptions total about ' + money(total(subscriptions.map(item => ({ amount: item.averageAmount })))) + ' per cycle.' : 'I do not have enough repeated payments to identify subscriptions yet.'; }
+      return 'You spent ' + money(total(spending)) + ' in ' + monthLabel(monthKey) + ' across ' + spending.length + ' transaction' + (spending.length === 1 ? '' : 's') + '.';
+    }
+
+    function exportTransactionsCsv() {
+      const headers = ['Date', 'Merchant / recipient', 'Description', 'Category', 'Type', 'Amount', 'Account'];
+      const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      const body = allTransactions().map(row => [row.date, merchantForRow(row), row.note, row.category, kindLabel(transactionKind(row)), row.amount, row.account || ''].map(csvCell).join(','));
+      const blob = new Blob([[headers.map(csvCell).join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'money-mate-transactions.csv';
+      anchor.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV export ready');
     }
 
     function renderDaily() {
@@ -850,8 +1083,23 @@
       const parsed = new Date(text);
       return Number.isNaN(parsed.getTime()) ? '' : iso(parsed);
     };
+    const categoryRuleKey = note => normalizedTransactionText(note).split(' ').slice(0, 6).join(' ');
+    const transactionKindFor = (note, type) => {
+      const text = String(note || '').toLowerCase();
+      if (/refund|refunded|cashback|cash back|reward|reversal/.test(text)) return /cashback|cash back|reward/.test(text) ? 'cashback' : 'refund';
+      if (/cash withdrawal|atm cash|cash withdraw|withdrawal/.test(text)) return 'cash withdrawal';
+      if (type === 'income') return 'income';
+      if (/self transfer|own account|between accounts|internal transfer/.test(text)) return 'transfer';
+      return 'expense';
+    };
     const categoryForStatement = (note, type) => {
       const text = String(note || '').toLowerCase().replace(/[|_:/-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const remembered = state.categoryRules?.[categoryRuleKey(note)];
+      if (remembered) return remembered;
+      const kind = transactionKindFor(note, type);
+      if (kind === 'refund' || kind === 'cashback') return 'Refunds & Cashback';
+      if (kind === 'cash withdrawal') return 'Cash Withdrawals';
+      if (kind === 'transfer') return 'Transfers';
       if (type === 'income') return /salary|payroll|wage|stipend|employer|remuneration|monthly pay|pay credit/.test(text) ? 'Salary' : 'Other income';
       const rules = [
         ['Father', /\b(?:father|dad|daddy|papa|appa|pita|abbu|baba|father s|dad s)\b/],
@@ -941,7 +1189,7 @@
       const balanceValue = parseAmountValue(read(['closingbalance', 'runningbalance', 'availablebalance', 'balance']));
       const category = categoryForStatement(note, type);
       const fingerprint = [date, type, amount, note.toLowerCase(), balanceValue === null ? '' : balanceValue].join('|');
-      return { id: 'statement-' + Date.now() + '-' + index, fingerprint, date, note, category, type, amount, balance: balanceValue, account: 'Bank statement', time: '00:00', order: index };
+      return { id: 'statement-' + Date.now() + '-' + index, fingerprint, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: balanceValue, account: 'Bank statement', time: '00:00', order: index };
     };
     const looseStatementDatePattern = /\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)?\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,)?\s+20\d{2}|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+20\d{2})\b/i;
     const looseStatementDate = text => {
@@ -996,7 +1244,7 @@
           .trim() || 'Google Pay transaction';
         const category = categoryForStatement(note, type);
         const fingerprint = [date, type, amount, note.toLowerCase(), ''].join('|');
-        return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, date, note, category, type, amount, balance: null, account: 'Google Pay statement', time: '00:00', order: index };
+        return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: null, account: 'Google Pay statement', time: '00:00', order: index };
       }).filter(Boolean);
     };
     const normalizeStatementRows = text => {
@@ -1007,7 +1255,9 @@
       let changed = false;
       state.statementTransactions = state.statementTransactions.map(row => {
         const category = categoryForStatement(row.note, row.type);
-        if (row.category !== category) { changed = true; return { ...row, category }; }
+        const kind = row.kind || transactionKindFor(row.note, row.type);
+        const merchant = row.merchant || merchantForRow(row);
+        if (row.category !== category || row.kind !== kind || row.merchant !== merchant) { changed = true; return { ...row, category, kind, merchant }; }
         return row;
       });
       if (changed) save();
@@ -1071,12 +1321,15 @@
     };
     const statementRowsSorted = () => [...state.statementTransactions].sort((a, b) => (b.date + String(b.order || 0).padStart(5, '0')).localeCompare(a.date + String(a.order || 0).padStart(5, '0')));
     const statementTotals = rows => {
-      const received = total(rows.filter(row => row.type === 'income'));
-      const spent = total(rows.filter(row => row.type === 'expense'));
-      const salary = total(rows.filter(row => row.type === 'income' && row.category === 'Salary'));
+      const received = total(rows.filter(row => transactionKind(row) === 'income'));
+      const rawSpent = total(rows.filter(isSpendingTransaction));
+      const refunds = total(rows.filter(row => ['refund', 'cashback'].includes(transactionKind(row))));
+      const spent = Math.max(0, rawSpent - refunds);
+      const salary = total(rows.filter(row => transactionKind(row) === 'income' && row.category === 'Salary'));
+      const transfers = total(rows.filter(row => transactionKind(row) === 'transfer'));
       const withBalance = [...rows].filter(row => Number.isFinite(Number(row.balance))).sort((a, b) => (a.date + String(a.order || 0).padStart(5, '0')).localeCompare(b.date + String(b.order || 0).padStart(5, '0')));
       const latestBalance = withBalance.length ? Number(withBalance[withBalance.length - 1].balance) : null;
-      return { received, spent, left: received - spent, salary, latestBalance };
+      return { received, spent, rawSpent, refunds, transfers, left: received - spent, salary, latestBalance };
     };
     const statementStatBars = (received, spent, left) => {
       const base = Math.max(received, spent, Math.abs(left), 1);
@@ -1160,6 +1413,18 @@
     };
 
     document.addEventListener('click', event => {
+      const merchantBtn = event.target.closest('[data-merchant]');
+      if (merchantBtn) {
+        const merchant = merchantBtn.dataset.merchant;
+        const rows = allTransactions().filter(row => merchantForRow(row) === merchant && isSpendingTransaction(row));
+        const detail = document.getElementById('merchant-detail');
+        if (detail) detail.innerHTML = '<div class="eyebrow">' + escapeHtml(merchant) + '</div><p class="subtle">' + money(total(rows)) + ' across ' + rows.length + ' transaction' + (rows.length === 1 ? '' : 's') + '</p>' + rows.slice(0, 12).map(row => '<div class="activity-item"><div><div class="activity-title">' + escapeHtml(row.note || 'Unidentified') + '</div><div class="activity-meta">' + readableDate(row.date) + ' · ' + escapeHtml(row.category || 'Other') + '</div></div><div class="activity-amount">' + money(row.amount) + '</div></div>').join('');
+        return;
+      }
+      const confirmRecurring = event.target.closest('[data-confirm-recurring]');
+      if (confirmRecurring) { state.recurring = [...state.recurring.filter(item => item.merchant !== confirmRecurring.dataset.confirmRecurring), { merchant: confirmRecurring.dataset.confirmRecurring, confirmed: true, dismissed: false }]; save(); renderAnalytics(); showToast('Recurring payment confirmed'); return; }
+      const dismissRecurring = event.target.closest('[data-dismiss-recurring]');
+      if (dismissRecurring) { state.recurring = [...state.recurring.filter(item => item.merchant !== dismissRecurring.dataset.dismissRecurring), { merchant: dismissRecurring.dataset.dismissRecurring, confirmed: false, dismissed: true }]; save(); renderAnalytics(); showToast('Recurring suggestion dismissed'); return; }
       const monthBtn = event.target.closest('[data-month-key]');
       if (monthBtn) { selectedMonthKey = monthBtn.dataset.monthKey; renderMonthly(); return; }
       const viewBtn = event.target.closest('[data-view]');
@@ -1208,6 +1473,7 @@
       const row = state.statementTransactions.find(item => String(item.id) === String(categorySelect.dataset.statementCategory));
       if (!row) return;
       row.category = categorySelect.value;
+      state.categoryRules[categoryRuleKey(row.note)] = categorySelect.value;
       save(); renderAll(); showToast('Category updated in your planner');
     });
     document.getElementById('expense-form').addEventListener('submit', event => {
@@ -1247,6 +1513,51 @@
       save(); event.target.reset(); document.getElementById('debt-date').value = dayOffset(30); renderAll(); renderDebts(); showToast('Commitment added to your due list');
     });
     document.getElementById('daily-date').addEventListener('change', event => { selectedDay = event.target.value || iso(today); renderDaily(); });
+    ['transaction-search', 'transaction-type-filter', 'transaction-category-filter', 'transaction-from', 'transaction-to'].forEach(id => {
+      const node = document.getElementById(id);
+      node.addEventListener(node.tagName === 'SELECT' ? 'change' : 'input', renderTransactions);
+    });
+    document.getElementById('merchant-search').addEventListener('input', renderAnalytics);
+    document.getElementById('compare-month-a').addEventListener('change', event => { compareMonthA = event.target.value; renderMonthComparison(); });
+    document.getElementById('compare-month-b').addEventListener('change', event => { compareMonthB = event.target.value; renderMonthComparison(); });
+    document.getElementById('ask-money-btn').addEventListener('click', () => { document.getElementById('ask-money-answer').textContent = answerMoneyQuestion(document.getElementById('ask-money-input').value); });
+    document.getElementById('ask-money-input').addEventListener('keydown', event => { if (event.key === 'Enter') document.getElementById('ask-money-btn').click(); });
+    document.getElementById('export-csv-btn').addEventListener('click', exportTransactionsCsv);
+    document.getElementById('save-budgets-btn').addEventListener('click', () => {
+      document.querySelectorAll('[data-budget-input]').forEach(input => { state.budgets[input.dataset.budgetInput] = number(input.value); });
+      save();
+      renderAll();
+      showToast('Budgets saved');
+    });
+    document.getElementById('restore-json-btn').addEventListener('click', () => document.getElementById('restore-json-file').click());
+    document.getElementById('restore-json-file').addEventListener('change', async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const restored = JSON.parse(await file.text());
+        if (!restored || typeof restored !== 'object') throw new Error('Invalid backup');
+        state = { ...seed, ...restored, budgets: { ...defaultBudgets, ...(restored.budgets || {}) }, expenses: Array.isArray(restored.expenses) ? restored.expenses : [], statementTransactions: Array.isArray(restored.statementTransactions) ? restored.statementTransactions : [], statementDocuments: Array.isArray(restored.statementDocuments) ? restored.statementDocuments : [], goals: Array.isArray(restored.goals) ? restored.goals : [], debts: Array.isArray(restored.debts) ? restored.debts : [], categoryRules: restored.categoryRules && typeof restored.categoryRules === 'object' ? restored.categoryRules : {}, recurring: Array.isArray(restored.recurring) ? restored.recurring : [] };
+        state.income = number(state.income);
+        save();
+        recategorizeStatementTransactions();
+        renderAll();
+        showToast('Backup restored');
+      } catch (error) {
+        showToast('Could not restore that backup');
+      } finally {
+        event.target.value = '';
+      }
+    });
+    document.getElementById('clear-all-data-btn').addEventListener('click', async () => {
+      if (!window.confirm('Clear all expenses, statements, goals, debts, and budgets from this device?')) return;
+      const documentIds = state.statementDocuments.map(document => document.id);
+      state = JSON.parse(JSON.stringify(seed));
+      state.budgets = { ...defaultBudgets };
+      await Promise.all(documentIds.map(deleteStatementFile));
+      save();
+      renderAll();
+      showToast('All financial data cleared');
+    });
     document.getElementById('split-income').addEventListener('input', event => { state.income = number(event.target.value); save(); updateSplit(); renderOverview(); renderMonthly(); renderInsights(); renderDebts(); });
     document.getElementById('quick-add-btn').addEventListener('click', () => { setView('daily'); setTimeout(() => document.getElementById('expense-amount').focus(), 150); });
     const analyzeStatementText = () => {
@@ -1376,7 +1687,7 @@
     document.getElementById('mark-bill-btn').addEventListener('click', () => { state.billsPaid = !state.billsPaid; save(); renderWeekly(); showToast(state.billsPaid ? 'Bills marked as paid' : 'Bills moved back to due'); });
     document.getElementById('refresh-insights').addEventListener('click', () => { renderInsights(); showToast('Insights refreshed from your latest numbers'); });
 
-    function renderAll() { renderOverview(); renderDaily(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderStatement(); renderStatementExtras(); renderInsights(); }
+    function renderAll() { renderOverview(); renderTransactions(); renderAnalytics(); renderBudgets(); renderDaily(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderStatement(); renderStatementExtras(); renderInsights(); }
     document.querySelector('.eyebrow').textContent = new Intl.DateTimeFormat('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(today);
     document.getElementById('daily-date').value = selectedDay;
     document.getElementById('expense-date').value = selectedDay;
