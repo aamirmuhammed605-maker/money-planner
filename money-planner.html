@@ -233,6 +233,8 @@
     .statement-source-frame { display: none; width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 12px; background: #f7faf6; }
     .statement-source-text { max-height: 420px; overflow: auto; margin: 0; padding: 15px; white-space: pre-wrap; word-break: break-word; border: 1px solid var(--line); border-radius: 12px; background: #f7faf6; color: var(--ink); font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .statement-table-category { min-width: 148px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; font-weight: 750; }
+    .statement-overview-table { margin-top: 18px; }
+    .danger-btn { color: #b85e47; border-color: #f0cbbf; background: #fff8f5; }
     .statement-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .statement-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 800; }
     .statement-filter select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; }
@@ -316,7 +318,7 @@
           <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">Log today's spend</button></div></div>
           <div class="stat-grid" id="overview-stats"></div>
           <div class="card" style="margin-bottom:18px;background:linear-gradient(115deg,#eef8ef,#ffffff);border-color:#cfe7d5"><div class="card-head" style="margin-bottom:0"><div><div class="eyebrow">New</div><h2>Import your bank statement</h2><p class="subtle">Add salary, spending, categories, remaining money, and balance from one file.</p></div><button class="btn primary" data-view="statement">Open bank statement</button></div></div>
-          <div class="card" id="overview-statement-summary" style="display:none;margin-bottom:18px"></div>
+          <div class="card" id="overview-statement-summary" style="margin-bottom:18px"></div>
           <div class="grid-2">
             <div class="card"><div class="card-head"><div><h2>Spending this week</h2><p class="subtle">Keep the small things visible.</p></div><button class="btn small" data-view="weekly">View week</button></div><div class="bar-chart" id="week-chart"></div></div>
             <div class="card"><div class="card-head"><div><h2>Budget health</h2><p class="subtle">Your monthly plan at a glance.</p></div><span class="pill" id="budget-status">On track</span></div><div id="budget-list"></div></div>
@@ -385,7 +387,7 @@
             <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs and regular bank PDFs are extracted locally in your browser. Payments are recognized from their dates, amounts, and labels such as paid, sent, received, refund, and cashback, then imported automatically into Overview by merchant category, entertainment, books, clothes and shoes, groceries, friends, father, mother, family, and other spending.</p>
             </div>
           </div>
-          <div class="card" id="statement-library-card"><div class="card-head"><div><h2>Saved statements</h2><p class="subtle">Reopen a statement, view its extracted PDF source, upload a replacement, or delete it.</p></div><button class="btn small" id="statement-library-upload-btn" type="button">+ Upload another</button></div><div class="statement-library" id="statement-library"></div></div>
+          <div class="card" id="statement-library-card"><div class="card-head"><div><h2>Saved statements</h2><p class="subtle">Reopen a statement, view its extracted PDF source, upload a replacement, or delete it.</p></div><div class="page-head-actions"><button class="btn small danger-btn" id="reset-statement-data-btn" type="button">Reset imported data</button><button class="btn small" id="statement-library-upload-btn" type="button">+ Upload another</button></div></div><div class="statement-library" id="statement-library"></div></div>
           <div class="card statement-source" id="statement-source-card" style="display:none"><div class="card-head"><div><h2 id="statement-source-title">Statement source</h2><p class="subtle" id="statement-source-note">The original PDF is kept only on this device when browser storage allows it.</p></div><button class="btn small" id="statement-source-close-btn" type="button">Close source</button></div><iframe class="statement-source-frame" id="statement-source-frame" title="Saved statement PDF"></iframe><pre class="statement-source-text" id="statement-source-text"></pre></div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
           <div class="stat-grid" id="statement-stats"></div>
@@ -489,13 +491,38 @@
       if (!db) return;
       try { db.transaction('statements', 'readwrite').objectStore('statements').delete(id); } catch (error) {}
     };
-    const legacyStatementRows = state.statementTransactions.filter(row => !row.statementId);
-    if (legacyStatementRows.length) {
+    const statementFingerprintFor = row => row.fingerprint || [row.date || '', row.type || 'expense', number(row.amount), String(row.note || '').toLowerCase(), row.balance == null ? '' : number(row.balance)].join('|');
+    const migrateStatementStorage = () => {
+      let changed = false;
       const legacyId = 'legacy-imported-statement';
-      if (!statementDocumentFor(legacyId)) state.statementDocuments.push({ id: legacyId, name: 'Imported statement', kind: 'legacy', importedAt: new Date().toISOString(), text: '', rowCount: legacyStatementRows.length });
-      state.statementTransactions = state.statementTransactions.map(row => row.statementId ? row : { ...row, statementId: legacyId });
-      save();
-    }
+      const oldImportedExpenses = state.expenses.filter(row => row.source === 'statement');
+      if (oldImportedExpenses.length) {
+        const existing = new Set(state.statementTransactions.map(statementFingerprintFor));
+        oldImportedExpenses.forEach((row, index) => {
+          const converted = { ...row, id: row.id || `statement-legacy-${Date.now()}-${index}`, fingerprint: statementFingerprintFor(row), type: row.type || 'expense', balance: row.balance == null ? null : row.balance, statementId: row.statementId || legacyId, account: row.account || 'Bank statement', time: row.time || '00:00' };
+          if (!existing.has(converted.fingerprint)) {
+            state.statementTransactions.push(converted);
+            existing.add(converted.fingerprint);
+          }
+        });
+        state.expenses = state.expenses.filter(row => row.source !== 'statement');
+        changed = true;
+      }
+      const legacyStatementRows = state.statementTransactions.filter(row => !row.statementId);
+      if (legacyStatementRows.length) {
+        state.statementTransactions = state.statementTransactions.map(row => row.statementId ? row : { ...row, statementId: legacyId });
+        changed = true;
+      }
+      const statementIds = [...new Set(state.statementTransactions.map(row => row.statementId).filter(Boolean))];
+      statementIds.forEach(statementId => {
+        if (statementDocumentFor(statementId)) return;
+        const rows = state.statementTransactions.filter(row => String(row.statementId) === String(statementId));
+        state.statementDocuments.push({ id: statementId, name: statementId === legacyId ? 'Imported statement' : 'Recovered imported statement', kind: 'legacy', importedAt: new Date().toISOString(), text: '', rowCount: rows.length });
+        changed = true;
+      });
+      if (changed) save();
+    };
+    migrateStatementStorage();
     const importedExpenses = () => state.statementTransactions.filter(row => row.type === 'expense').map(row => ({ ...row, source: 'statement', time: row.time || '00:00', account: row.account || 'Bank statement' }));
     const allExpenses = () => [...state.expenses, ...importedExpenses()];
     const monthExpenses = () => allExpenses().filter(e => e.date.slice(0, 7) === iso(today).slice(0, 7));
@@ -573,8 +600,26 @@
         overviewStatementCard.style.display = '';
         overviewStatementCard.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Your statement, categorized</h2><p class="subtle">Salary, spending, and balance from your uploaded file.</p></div><button class="btn small" data-view="statement">View statement</button></div><div class="summary-strip">' + renderStat('Received', money(statementSummary.received), statementSummary.salary ? money(statementSummary.salary) + ' salary detected' : 'credits detected', '↑') + renderStat('Spent', money(statementSummary.spent), statementRows.filter(row => row.type === 'expense').length + ' categorized transactions', '↘') + renderStat('Left', money(statementSummary.left), 'received minus spending', '◌') + renderStat('Balance', statementSummary.latestBalance === null ? '—' : money(statementSummary.latestBalance), 'latest reported balance', '₹') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div>';
       }
+      renderOverviewStatementSummary();
       renderGoals('overview-goals', 3);
       updateSplit();
+    }
+
+    function renderOverviewStatementSummary() {
+      const card = document.getElementById('overview-statement-summary');
+      if (!card) return;
+      const rows = statementRowsSorted();
+      if (!rows.length) {
+        card.style.display = '';
+        card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Statement overview</h2><p class="subtle">Upload a GPay PDF or bank statement to see salary, spending, balance, and categories here.</p></div><button class="btn small" data-view="statement">Open bank statement</button></div><div class="empty">No imported statement data yet. Upload your statement from the Bank statement page.</div>';
+        return;
+      }
+      const summary = statementTotals(rows);
+      const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+      const categoryRows = categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(summary.spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, summary.spent) + '% of spending</span><span>' + rows.filter(row => row.type === 'expense' && row.category === category).length + ' rows</span></div></div>').join('');
+      const visibleRows = rows.slice(0, 80).map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(category => '<option value="' + escapeHtml(category) + '"' + (category === row.category ? ' selected' : '') + '>' + escapeHtml(category) + '</option>').join('') + '</select></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td><button class="icon-btn" data-delete-statement-row="' + escapeHtml(row.id) + '" aria-label="Delete imported row">&times;</button></td></tr>').join('');
+      card.style.display = '';
+      card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Your statement, categorized</h2><p class="subtle">Salary, spending, balance, and categories from your uploaded statement. Change categories here and the planner updates immediately.</p></div><button class="btn small" data-view="statement">Manage statements</button></div><div class="stat-grid">' + renderStat('Received', money(summary.received), summary.salary ? money(summary.salary) + ' salary detected' : 'credits detected', '+') + renderStat('Spent', money(summary.spent), rows.filter(row => row.type === 'expense').length + ' categorized transactions', '-') + renderStat('Left', money(summary.left), 'received minus spending', '=') + renderStat('Balance', summary.latestBalance === null ? '--' : money(summary.latestBalance), summary.latestBalance === null ? 'no balance column found' : 'latest reported balance', 'Rs') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div><div class="statement-overview-table"><div class="card-head"><div><div class="eyebrow">Categorize transactions</div><p class="subtle">Choose a category for each imported row.</p></div><span class="pill">' + Math.min(rows.length, 80) + (rows.length > 80 ? ' of ' + rows.length : '') + ' rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody>' + visibleRows + '</tbody></table></div></div>' + (rows.length > 80 ? '<p class="subtle" style="margin:12px 0 0;font-size:11px">Showing the first 80 rows here. Use Manage statements for every imported row.</p>' : '');
     }
 
     function renderChart(id) {
@@ -1178,6 +1223,23 @@
     document.getElementById('import-statement-btn').addEventListener('click', () => { setView('statement'); setTimeout(() => document.getElementById('statement-file').click(), 150); });
     document.getElementById('statement-file-btn').addEventListener('click', () => document.getElementById('statement-file').click());
     document.getElementById('statement-library-upload-btn').addEventListener('click', () => { statementReplacementId = null; document.getElementById('statement-file').click(); });
+    document.getElementById('reset-statement-data-btn').addEventListener('click', async () => {
+      if (!window.confirm('Reset all imported statement data, including the older GPay statement?')) return;
+      const documentIds = state.statementDocuments.map(document => document.id);
+      state.statementTransactions = [];
+      state.statementDocuments = [];
+      state.expenses = state.expenses.filter(row => row.source !== 'statement');
+      await Promise.all(documentIds.map(deleteStatementFile));
+      statementPreviewRows = [];
+      statementDraftDocument = null;
+      statementReplacementId = null;
+      closeStatementSource();
+      save();
+      document.getElementById('statement-form').reset();
+      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF supported';
+      renderAll();
+      showToast('All imported statement data was reset');
+    });
     document.getElementById('statement-source-close-btn').addEventListener('click', closeStatementSource);
     document.getElementById('statement-display-filter').addEventListener('change', () => { renderAll(); });
     document.getElementById('recategorize-statements-btn').addEventListener('click', () => { recategorizeStatementTransactions(); renderAll(); showToast('All statement rows re-categorized'); });
