@@ -235,6 +235,13 @@
     .statement-table-category { min-width: 148px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; font-weight: 750; }
     .statement-overview-table { margin-top: 18px; }
     .danger-btn { color: #b85e47; border-color: #f0cbbf; background: #fff8f5; }
+    .month-picker { display: grid; gap: 6px; min-width: 180px; color: var(--muted); font-size: 11px; font-weight: 800; }
+    .month-history { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+    .month-chip { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdf9; color: var(--ink); text-align: left; }
+    .month-chip:hover { border-color: #a9c9b3; transform: translateY(-1px); }
+    .month-chip.active { border-color: var(--mint-3); background: #eef8ef; box-shadow: 0 0 0 2px rgba(60,174,121,.12); }
+    .month-chip span, .month-chip small { display: block; color: var(--muted); font-size: 10px; }
+    .month-chip strong { display: block; margin: 5px 0 3px; font-size: 14px; }
     .statement-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .statement-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 800; }
     .statement-filter select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; }
@@ -249,6 +256,7 @@
       .grid-2, .grid-2.equal { grid-template-columns: 1fr; }
       .section-grid { grid-template-columns: 1fr; }
       .insight-grid { grid-template-columns: 1fr 1fr; }
+      .month-history { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 780px) {
       .sidebar { position: static; width: 100%; height: auto; padding: 16px; display: block; }
@@ -272,6 +280,7 @@
       .daily-date { margin-top: 15px; }
       .summary-strip { grid-template-columns: 1fr; }
       .insight-grid { grid-template-columns: 1fr; }
+      .month-history { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .ring-layout { display: block; }
       .ring { margin: 0 auto 17px; }
     }
@@ -320,7 +329,7 @@
           <div class="card" style="margin-bottom:18px;background:linear-gradient(115deg,#eef8ef,#ffffff);border-color:#cfe7d5"><div class="card-head" style="margin-bottom:0"><div><div class="eyebrow">New</div><h2>Import your bank statement</h2><p class="subtle">Add salary, spending, categories, remaining money, and balance from one file.</p></div><button class="btn primary" data-view="statement">Open bank statement</button></div></div>
           <div class="card" id="overview-statement-summary" style="margin-bottom:18px"></div>
           <div class="grid-2">
-            <div class="card"><div class="card-head"><div><h2>Spending this week</h2><p class="subtle">Keep the small things visible.</p></div><button class="btn small" data-view="weekly">View week</button></div><div class="bar-chart" id="week-chart"></div></div>
+            <div class="card"><div class="card-head"><div><h2>This month by category</h2><p class="subtle">All imported and logged spending in the current month.</p></div><button class="btn small" data-view="monthly">View six months</button></div><div id="overview-month-categories"></div></div>
             <div class="card"><div class="card-head"><div><h2>Budget health</h2><p class="subtle">Your monthly plan at a glance.</p></div><span class="pill" id="budget-status">On track</span></div><div id="budget-list"></div></div>
           </div>
           <div class="grid-2">
@@ -346,10 +355,12 @@
         </section>
 
         <section class="view" id="view-monthly">
-          <div class="page-head"><div><div class="eyebrow">Monthly dashboard</div><h1>November, mapped out.</h1><p class="subtle">A calm monthly picture: income, commitments, spending, and what remains.</p></div></div>
+          <div class="page-head"><div><div class="eyebrow">Monthly dashboard</div><h1>Six months, mapped out.</h1><p class="subtle">Select any of the last six months to see income, spending, balance, and categorized transactions for that month.</p></div><div class="page-head-actions"><label class="month-picker">Viewing month<select id="monthly-month-select"></select></label></div></div>
+          <div class="card" style="margin-bottom:18px"><div class="card-head"><div><h2>Last 6 months</h2><p class="subtle">Choose a month to update every number and category below.</p></div></div><div class="month-history" id="monthly-history"></div></div>
           <div class="stat-grid" id="monthly-stats"></div>
           <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Monthly budget</h2><p class="subtle">Your plan against actual spend.</p></div></div><div id="monthly-budget"></div></div><div class="card"><div class="card-head"><div><h2>Money position</h2><p class="subtle">The simple equation behind your month.</p></div></div><div class="ring-layout"><div class="ring" id="savings-ring"><div class="ring-content"><strong id="ring-percent">28%</strong><span>saved</span></div></div><div><div class="metric-large" id="monthly-saved">₹18,200</div><div class="metric-caption">saved this month</div><div style="height:12px"></div><div class="metric-large" id="monthly-left">₹24,980</div><div class="metric-caption">left after planned spending</div></div></div></div></div>
-          <div class="card"><div class="card-head"><div><h2>Category breakdown</h2><p class="subtle">Where November's spend is going.</p></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Remaining</th><th>Progress</th></tr></thead><tbody id="monthly-table"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h2>Category breakdown</h2><p class="subtle" id="monthly-breakdown-note">Where this month's spend is going.</p></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Remaining</th><th>Progress</th></tr></thead><tbody id="monthly-table"></tbody></table></div></div>
+          <div class="card"><div class="card-head"><div><h2>Categorized transactions</h2><p class="subtle" id="monthly-transactions-note">Every spending row in the selected month.</p></div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody id="monthly-transactions"></tbody></table></div></div>
         </section>
 
         <section class="view" id="view-goals">
@@ -465,6 +476,7 @@
     let statementDraftDocument = null;
     let statementReplacementId = null;
     let statementSourceUrl = '';
+    let selectedMonthKey = iso(today).slice(0, 7);
 
     const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const statementDocumentFor = id => state.statementDocuments.find(document => String(document.id) === String(id));
@@ -525,7 +537,12 @@
     migrateStatementStorage();
     const importedExpenses = () => state.statementTransactions.filter(row => row.type === 'expense').map(row => ({ ...row, source: 'statement', time: row.time || '00:00', account: row.account || 'Bank statement' }));
     const allExpenses = () => [...state.expenses, ...importedExpenses()];
-    const monthExpenses = () => allExpenses().filter(e => e.date.slice(0, 7) === iso(today).slice(0, 7));
+    const currentMonthKey = () => iso(today).slice(0, 7);
+    const monthKeyOffset = offset => { const d = new Date(today.getFullYear(), today.getMonth() + offset, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+    const monthLabel = key => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date(`${key}-01T12:00:00`));
+    const monthExpensesFor = key => allExpenses().filter(e => String(e.date || '').slice(0, 7) === key);
+    const monthIncomeFor = key => total(state.statementTransactions.filter(row => row.type === 'income' && String(row.date || '').slice(0, 7) === key));
+    const monthExpenses = () => monthExpensesFor(currentMonthKey());
     const weekExpenses = () => allExpenses().filter(e => e.date >= dayOffset(-6) && e.date <= iso(today));
     const monthIncome = () => total(state.statementTransactions.filter(row => row.type === 'income' && row.date.slice(0, 7) === iso(today).slice(0, 7)));
     const planningIncome = () => number(state.income) || monthIncome();
@@ -561,6 +578,15 @@
       if (view === 'insights') renderInsights();
     }
 
+    function renderOverviewMonthCategories() {
+      const target = document.getElementById('overview-month-categories');
+      if (!target) return;
+      const rows = monthExpenses();
+      const spent = total(rows);
+      const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+      target.innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, spent) + '% of this month</span><span>' + rows.filter(row => row.category === category).length + ' rows</span></div></div>').join('') : '<div class="empty">No spending imported or logged for this month yet.</div>';
+    }
+
     function renderOverview() {
       const month = monthExpenses();
       const spent = total(month);
@@ -575,7 +601,7 @@
         renderStat('Left to plan', money(Math.max(0, income - spent)), 'after logged spending', '◌'),
         renderStat('Savings rate', `${savingsRate}%`, savingsRate >= 20 ? 'On your 20% target' : 'Room to improve', '✦', savingsRate < 20)
       ].join('');
-      renderChart('week-chart');
+      renderOverviewMonthCategories();
       const budgetRows = Object.entries(state.budgets).filter(([, budget]) => budget > 0);
       document.getElementById('budget-list').innerHTML = budgetRows.slice(0, 5).map(([category, budget], index) => {
         const actual = categoryTotal(month, category);
@@ -608,10 +634,10 @@
     function renderOverviewStatementSummary() {
       const card = document.getElementById('overview-statement-summary');
       if (!card) return;
-      const rows = statementRowsSorted();
+      const rows = statementRowsSorted().filter(row => String(row.date || '').slice(0, 7) === currentMonthKey());
       if (!rows.length) {
         card.style.display = '';
-        card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Statement overview</h2><p class="subtle">Upload a GPay PDF or bank statement to see salary, spending, balance, and categories here.</p></div><button class="btn small" data-view="statement">Open bank statement</button></div><div class="empty">No imported statement data yet. Upload your statement from the Bank statement page.</div>';
+        card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Current month</div><h2>Statement overview</h2><p class="subtle">Upload a GPay PDF or bank statement to see this month\'s salary, spending, balance, and categories here.</p></div><button class="btn small" data-view="statement">Open bank statement</button></div><div class="empty">No imported statement rows for ' + escapeHtml(monthLabel(currentMonthKey())) + ' yet. Use Monthly to review older statement months.</div>';
         return;
       }
       const summary = statementTotals(rows);
@@ -619,7 +645,7 @@
       const categoryRows = categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(summary.spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, summary.spent) + '% of spending</span><span>' + rows.filter(row => row.type === 'expense' && row.category === category).length + ' rows</span></div></div>').join('');
       const visibleRows = rows.slice(0, 80).map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(category => '<option value="' + escapeHtml(category) + '"' + (category === row.category ? ' selected' : '') + '>' + escapeHtml(category) + '</option>').join('') + '</select></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td><button class="icon-btn" data-delete-statement-row="' + escapeHtml(row.id) + '" aria-label="Delete imported row">&times;</button></td></tr>').join('');
       card.style.display = '';
-      card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Your statement, categorized</h2><p class="subtle">Salary, spending, balance, and categories from your uploaded statement. Change categories here and the planner updates immediately.</p></div><button class="btn small" data-view="statement">Manage statements</button></div><div class="stat-grid">' + renderStat('Received', money(summary.received), summary.salary ? money(summary.salary) + ' salary detected' : 'credits detected', '+') + renderStat('Spent', money(summary.spent), rows.filter(row => row.type === 'expense').length + ' categorized transactions', '-') + renderStat('Left', money(summary.left), 'received minus spending', '=') + renderStat('Balance', summary.latestBalance === null ? '--' : money(summary.latestBalance), summary.latestBalance === null ? 'no balance column found' : 'latest reported balance', 'Rs') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div><div class="statement-overview-table"><div class="card-head"><div><div class="eyebrow">Categorize transactions</div><p class="subtle">Choose a category for each imported row.</p></div><span class="pill">' + Math.min(rows.length, 80) + (rows.length > 80 ? ' of ' + rows.length : '') + ' rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody>' + visibleRows + '</tbody></table></div></div>' + (rows.length > 80 ? '<p class="subtle" style="margin:12px 0 0;font-size:11px">Showing the first 80 rows here. Use Manage statements for every imported row.</p>' : '');
+      card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Current month</div><h2>' + escapeHtml(monthLabel(currentMonthKey())) + ' statement</h2><p class="subtle">Salary, spending, balance, and categories from this month. Change categories here and the planner updates immediately.</p></div><button class="btn small" data-view="statement">Manage statements</button></div><div class="stat-grid">' + renderStat('Received', money(summary.received), summary.salary ? money(summary.salary) + ' salary detected' : 'credits detected', '+') + renderStat('Spent', money(summary.spent), rows.filter(row => row.type === 'expense').length + ' categorized transactions', '-') + renderStat('Left', money(summary.left), 'received minus spending', '=') + renderStat('Balance', summary.latestBalance === null ? '--' : money(summary.latestBalance), summary.latestBalance === null ? 'no balance column found' : 'latest reported balance', 'Rs') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div><div class="statement-overview-table"><div class="card-head"><div><div class="eyebrow">Categorize transactions</div><p class="subtle">Choose a category for each imported row.</p></div><span class="pill">' + Math.min(rows.length, 80) + (rows.length > 80 ? ' of ' + rows.length : '') + ' rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody>' + visibleRows + '</tbody></table></div></div>' + (rows.length > 80 ? '<p class="subtle" style="margin:12px 0 0;font-size:11px">Showing the first 80 rows here. Use Manage statements for every imported row.</p>' : '');
     }
 
     function renderChart(id) {
@@ -692,7 +718,7 @@
       document.getElementById('bills-list').innerHTML = ['Rent / home', 'Internet', 'Electricity'].map((bill, index) => `<div class="activity-item"><div class="activity-icon">⌁</div><div><div class="activity-title">${bill}</div><div class="activity-meta">${index === 0 ? 'Due 1 Dec' : index === 1 ? 'Due 5 Dec' : 'Due 8 Dec'}</div></div><div class="pill" style="color:${state.billsPaid || index > 0 ? 'var(--mint-3)' : '#d6804b'};background:${state.billsPaid || index > 0 ? '#eef8ef' : '#fff0ea'}">${state.billsPaid || index > 0 ? 'Paid' : 'Due soon'}</div></div>`).join('');
     }
 
-    function renderMonthly() {
+    function renderMonthlyLegacy() {
       const rows = monthExpenses();
       const spent = total(rows);
       const income = planningIncome();
@@ -706,6 +732,43 @@
       const budgetRows = Object.entries(state.budgets);
       document.getElementById('monthly-budget').innerHTML = budgetRows.map(([category,budget], index) => { const actual = categoryTotal(rows,category); const ratio = pct(actual,budget); return `<div class="budget-row"><div class="budget-label"><span>${category}</span><span>${money(actual)} / ${money(budget)}</span></div><div class="progress ${ratio > 90 ? 'coral' : index === 1 ? 'yellow' : ''}"><span style="width:${ratio}%"></span></div></div>`; }).join('');
       document.getElementById('monthly-table').innerHTML = budgetRows.map(([category,budget]) => { const actual = categoryTotal(rows,category); const remaining = budget - actual; const ratio = pct(actual,budget); return `<tr><td><strong>${category}</strong></td><td>${money(budget)}</td><td>${money(actual)}</td><td style="color:${remaining < 0 ? '#d6804b' : 'var(--mint-3)'}">${remaining < 0 ? '-' : ''}${money(Math.abs(remaining))}</td><td style="min-width:120px"><div class="progress ${ratio > 90 ? 'coral' : ''}"><span style="width:${ratio}%"></span></div></td></tr>`; }).join('');
+    }
+
+    function renderMonthly() {
+      const months = Array.from({ length: 6 }, (_, index) => monthKeyOffset(-index));
+      if (!months.includes(selectedMonthKey)) selectedMonthKey = months[0];
+      const monthSelect = document.getElementById('monthly-month-select');
+      monthSelect.innerHTML = months.map(key => '<option value="' + key + '">' + escapeHtml(monthLabel(key)) + '</option>').join('');
+      monthSelect.value = selectedMonthKey;
+      const history = document.getElementById('monthly-history');
+      history.innerHTML = months.map(key => {
+        const rows = monthExpensesFor(key);
+        const spent = total(rows);
+        const income = monthIncomeFor(key) || (key === currentMonthKey() ? number(state.income) : 0);
+        return '<button class="month-chip ' + (key === selectedMonthKey ? 'active' : '') + '" type="button" data-month-key="' + key + '"><span>' + escapeHtml(monthLabel(key)) + '</span><strong>' + money(spent) + ' spent</strong><small>' + rows.length + ' spends · ' + money(income) + ' received</small></button>';
+      }).join('');
+      const rows = monthExpensesFor(selectedMonthKey);
+      const spent = total(rows);
+      const importedIncome = monthIncomeFor(selectedMonthKey);
+      const income = selectedMonthKey === currentMonthKey() ? (number(state.income) || importedIncome) : importedIncome;
+      const available = income - spent;
+      const saved = Math.max(0, available);
+      const rate = pct(saved, income);
+      document.getElementById('monthly-stats').innerHTML = [renderStat('Income', money(income), income ? 'received in ' + monthLabel(selectedMonthKey) : 'no received rows for this month', '↑'), renderStat('Spent', money(spent), rows.length + ' categorized transactions', '↘'), renderStat('Available', money(Math.max(0, available)), 'income minus spending', '◌', available < 0), renderStat('Save rate', rate + '%', rate >= 20 ? 'Healthy pace' : 'Below 20% target', '✦', rate < 20)].join('');
+      document.getElementById('monthly-saved').textContent = money(saved);
+      document.getElementById('monthly-left').textContent = money(Math.max(0, available));
+      document.getElementById('monthly-saved').nextElementSibling.textContent = 'saved in selected month';
+      document.getElementById('monthly-left').nextElementSibling.textContent = 'left after spending';
+      document.getElementById('ring-percent').textContent = rate + '%';
+      document.getElementById('savings-ring').style.background = 'conic-gradient(var(--mint-3) 0 ' + Math.min(rate, 100) + '%, #ecf1ec ' + Math.min(rate, 100) + '% 100%)';
+      const categoryNames = [...new Set([...Object.keys(state.budgets), ...rows.map(row => row.category).filter(Boolean)])];
+      const budgetRows = categoryNames.map(category => [category, number(state.budgets[category]), categoryTotal(rows, category)]).filter(([, budget, actual]) => budget > 0 || actual > 0);
+      document.getElementById('monthly-budget').innerHTML = budgetRows.length ? budgetRows.map(([category, budget, actual]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(actual) + (budget ? ' / ' + money(budget) : '') + '</span></div><div class="progress ' + (budget && actual > budget ? 'coral' : '') + '"><span style="width:' + (budget ? pct(actual, budget) : pct(actual, spent)) + '%"></span></div></div>').join('') : '<div class="empty">No categorized spending for ' + escapeHtml(monthLabel(selectedMonthKey)) + '.</div>';
+      document.getElementById('monthly-breakdown-note').textContent = 'Where ' + monthLabel(selectedMonthKey) + ' spending is going.';
+      document.getElementById('monthly-table').innerHTML = budgetRows.length ? budgetRows.map(([category, budget, actual]) => { const remaining = budget - actual; const ratio = budget ? pct(actual, budget) : pct(actual, spent); return '<tr><td><strong>' + escapeHtml(category) + '</strong></td><td>' + (budget ? money(budget) : '—') + '</td><td>' + money(actual) + '</td><td style="color:' + (budget && remaining < 0 ? '#d6804b' : 'var(--mint-3)') + '">' + (budget ? (remaining < 0 ? '-' : '') + money(Math.abs(remaining)) : '—') + '</td><td style="min-width:120px"><div class="progress ' + (budget && ratio > 90 ? 'coral' : '') + '"><span style="width:' + ratio + '%"></span></div></td></tr>'; }).join('') : '<tr><td colspan="5"><div class="empty">No categories for this month.</div></td></tr>';
+      const transactions = [...rows].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
+      document.getElementById('monthly-transactions-note').textContent = transactions.length + ' categorized spending rows in ' + monthLabel(selectedMonthKey) + '.';
+      document.getElementById('monthly-transactions').innerHTML = transactions.length ? transactions.map(row => { const category = row.source === 'statement' ? '<select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(option => '<option value="' + escapeHtml(option) + '"' + (option === row.category ? ' selected' : '') + '>' + escapeHtml(option) + '</option>').join('') + '</select>' : '<span class="pill">' + escapeHtml(row.category || 'Other') + '</span>'; const remove = row.source === 'statement' ? 'data-delete-statement-row="' + escapeHtml(row.id) + '"' : 'data-delete-expense="' + escapeHtml(row.id) + '"'; return '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || (row.source === 'statement' ? 'Bank statement' : 'Manual entry')) + '</div></td><td>' + category + '</td><td class="statement-expense">-' + money(row.amount) + '</td><td><button class="icon-btn" ' + remove + ' aria-label="Delete transaction">×</button></td></tr>'; }).join('') : '<tr><td colspan="5"><div class="empty">No spending rows for ' + escapeHtml(monthLabel(selectedMonthKey)) + '.</div></td></tr>';
     }
 
     function dueCopy(item) {
@@ -1097,6 +1160,8 @@
     };
 
     document.addEventListener('click', event => {
+      const monthBtn = event.target.closest('[data-month-key]');
+      if (monthBtn) { selectedMonthKey = monthBtn.dataset.monthKey; renderMonthly(); return; }
       const viewBtn = event.target.closest('[data-view]');
       if (viewBtn) setView(viewBtn.dataset.view);
       const viewStatementDocument = event.target.closest('[data-view-statement-document]');
@@ -1220,7 +1285,7 @@
       renderStatement();
       return fresh.length;
     };
-    document.getElementById('import-statement-btn').addEventListener('click', () => { setView('statement'); setTimeout(() => document.getElementById('statement-file').click(), 150); });
+    document.getElementById('import-statement-btn').addEventListener('click', () => setView('statement'));
     document.getElementById('statement-file-btn').addEventListener('click', () => document.getElementById('statement-file').click());
     document.getElementById('statement-library-upload-btn').addEventListener('click', () => { statementReplacementId = null; document.getElementById('statement-file').click(); });
     document.getElementById('reset-statement-data-btn').addEventListener('click', async () => {
@@ -1242,6 +1307,7 @@
     });
     document.getElementById('statement-source-close-btn').addEventListener('click', closeStatementSource);
     document.getElementById('statement-display-filter').addEventListener('change', () => { renderAll(); });
+    document.getElementById('monthly-month-select').addEventListener('change', event => { selectedMonthKey = event.target.value; renderMonthly(); });
     document.getElementById('recategorize-statements-btn').addEventListener('click', () => { recategorizeStatementTransactions(); renderAll(); showToast('All statement rows re-categorized'); });
     document.getElementById('statement-file').addEventListener('change', async event => {
       const file = event.target.files[0];
