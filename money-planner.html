@@ -349,14 +349,14 @@
         </section>
 
         <section class="view" id="view-statement">
-          <div class="page-head"><div><div class="eyebrow">Bank statement</div><h1>Turn your statement into a clear money picture.</h1><p class="subtle">Import a CSV, TSV, JSON, or pasted statement. It stays on this device, gets categorized, and feeds your planner’s spending totals.</p></div><div class="page-head-actions"><button class="btn mint" id="statement-file-btn">Choose statement file</button></div></div>
+          <div class="page-head"><div><div class="eyebrow">Bank statement</div><h1>Turn your statement into a clear money picture.</h1><p class="subtle">Import a CSV, TSV, JSON, Google Pay PDF, or pasted statement. It stays on this device, gets categorized, and feeds your planner’s spending totals.</p></div><div class="page-head-actions"><button class="btn mint" id="statement-file-btn">Choose statement file</button></div></div>
           <div class="grid-2 equal">
             <div class="card">
               <div class="card-head"><div><h2>Import safely</h2><p class="subtle">No bank login, UPI PIN, OTP, or account password is requested.</p></div></div>
               <form class="add-form" id="statement-form">
                 <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,.pdf,text/csv,text/tab-separated-values,application/json,application/pdf" />
                 <label>Paste statement text <span style="font-weight:500">(optional)</span><textarea id="statement-text" placeholder="Date,Description,Debit,Credit,Balance\n01/11/2026,Salary,,50000,50000\n02/11/2026,Groceries,1800,,48200"></textarea></label>
-                <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / PDF supported</span><span>Parsed locally</span></div>
+                <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / Google Pay PDF supported</span><span>Parsed locally</span></div>
                 <div class="form-actions"><button class="btn primary" type="button" id="analyze-statement-btn">Import pasted statement</button><button class="btn" type="submit" id="import-statement-submit" style="display:none" disabled>Import rows</button></div>
               </form>
             </div>
@@ -367,7 +367,7 @@
               <div class="budget-row"><div class="budget-label"><span>Money received</span><span>salary + credits</span></div><div class="progress"><span style="width:100%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Spending</span><span>debits + withdrawals</span></div><div class="progress coral"><span id="statement-spend-preview-bar" style="width:0%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Left from received</span><span>received − spending</span></div><div class="progress yellow"><span id="statement-left-preview-bar" style="width:0%"></span></div></div>
-            <p class="subtle" style="margin:18px 0 0;font-size:11px">For best results export your bank or UPI history as CSV/Excel-saved CSV. PDF statements are extracted locally in your browser, imported automatically, and shown in Overview by category.</p>
+            <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs and regular bank PDFs are extracted locally in your browser. Payments are recognized from their dates, amounts, and labels such as paid, sent, received, refund, and cashback, then imported automatically into Overview by category.</p>
             </div>
           </div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
@@ -757,7 +757,66 @@
       const fingerprint = [date, type, amount, note.toLowerCase(), balanceValue === null ? '' : balanceValue].join('|');
       return { id: 'statement-' + Date.now() + '-' + index, fingerprint, date, note, category, type, amount, balance: balanceValue, account: 'Bank statement', time: '00:00', order: index };
     };
-    const normalizeStatementRows = text => parseStatementRows(text).map(statementRowFromRaw).filter(Boolean);
+    const looseStatementDatePattern = /\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)?\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,)?\s+20\d{2}|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+20\d{2})\b/i;
+    const looseStatementDate = text => {
+      const match = String(text || '').match(looseStatementDatePattern);
+      return match ? parseStatementDate(match[0]) : '';
+    };
+    const looseStatementAmount = text => {
+      const source = String(text || '');
+      const currencyMatches = [...source.matchAll(/(?:₹|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/gi)];
+      for (const match of currencyMatches) {
+        const value = parseAmountValue(match[0]);
+        if (value !== null && Math.abs(value) > 0) return Math.abs(value);
+      }
+      const withoutDates = source
+        .replace(new RegExp(looseStatementDatePattern.source, 'gi'), ' ')
+        .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
+        .replace(/\b\d{10,}\b/g, ' ');
+      const candidates = [...withoutDates.matchAll(/(?<![a-z])\d[\d,]*(?:\.\d{1,2})?(?![a-z])/gi)]
+        .map(match => parseAmountValue(match[0]))
+        .filter(value => value !== null && Math.abs(value) > 0 && !(value >= 1900 && value <= 2100));
+      return candidates.length ? Math.abs(candidates[candidates.length - 1]) : 0;
+    };
+    const parseLooseStatementRows = text => {
+      const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split(/\n+/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      if (!lines.length) return [];
+      const blocks = [];
+      let block = [];
+      const flush = () => { if (block.length) blocks.push(block.join('\n')); block = []; };
+      lines.forEach(line => {
+        if (looseStatementDate(line) && block.length) flush();
+        block.push(line);
+      });
+      flush();
+      const incomePattern = /\b(received|credited|credit|money received|refund(?:ed)?|cashback|cash back|salary|payroll|deposit|transfer(?:red)?\s+from|added money)\b/i;
+      const expensePattern = /\b(sent|paid|payment|debit(?:ed)?|spent|spend|withdraw(?:al)?|purchase|bill|recharge|transfer(?:red)?\s+to|paid to|merchant payment)\b/i;
+      const ignoredPattern = /\b(failed|pending|cancelled|canceled|reversed|declined)\b/i;
+      const statusOnlyPattern = /^(?:google pay|gpay|transaction(?: history| statement)?|date|amount|status|completed|successful|success|paid|received|debit|credit|upi|details?)$/i;
+      return blocks.map((raw, index) => {
+        if (ignoredPattern.test(raw)) return null;
+        const date = looseStatementDate(raw);
+        const amount = looseStatementAmount(raw);
+        if (!date || !amount) return null;
+        const income = incomePattern.test(raw);
+        const expense = expensePattern.test(raw);
+        if (!income && !expense && !/\b(?:upi|transaction|merchant|google pay|gpay)\b/i.test(raw)) return null;
+        const type = income && !expense ? 'income' : 'expense';
+        const note = raw.split('\n')
+          .map(line => line.trim())
+          .filter(line => line && !looseStatementDate(line) && !/(?:₹|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/i.test(line) && !/^\d[\d,]*(?:\.\d{1,2})?$/.test(line) && !/^\d{1,2}:\d{2}/.test(line) && !/^\s*(?:transaction|upi)?\s*(?:id|reference|ref)\s*[:#-]?/i.test(line) && !statusOnlyPattern.test(line))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim() || 'Google Pay transaction';
+        const category = categoryForStatement(note, type);
+        const fingerprint = [date, type, amount, note.toLowerCase(), ''].join('|');
+        return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, date, note, category, type, amount, balance: null, account: 'Google Pay statement', time: '00:00', order: index };
+      }).filter(Boolean);
+    };
+    const normalizeStatementRows = text => {
+      const structured = parseStatementRows(text).map(statementRowFromRaw).filter(Boolean);
+      return structured.length ? structured : parseLooseStatementRows(text);
+    };
     const extractPdfStatementText = async file => {
       const pdfjsLib = await import('./pdf.min.mjs');
       pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', document.baseURI).href;
@@ -930,7 +989,7 @@
     document.getElementById('quick-add-btn').addEventListener('click', () => { setView('daily'); setTimeout(() => document.getElementById('expense-amount').focus(), 150); });
     const analyzeStatementText = () => {
       statementPreviewRows = normalizeStatementRows(document.getElementById('statement-text').value);
-      if (!statementPreviewRows.length) showToast('No valid rows found. Check the date and debit / credit columns.');
+      if (!statementPreviewRows.length) showToast('No valid transactions found. Check that each payment has a date and amount.');
       else showToast(statementPreviewRows.length + ' statement rows detected');
       renderStatementPreview();
       return statementPreviewRows;
@@ -943,7 +1002,7 @@
       save();
       statementPreviewRows = [];
       document.getElementById('statement-form').reset();
-      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / PDF supported';
+      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF supported';
       renderAll();
       renderStatement();
       return fresh.length;
@@ -1027,7 +1086,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      navigator.serviceWorker.register('./sw.js?v=8').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=9').catch(() => {});
     }
     renderAll();
   </script>
