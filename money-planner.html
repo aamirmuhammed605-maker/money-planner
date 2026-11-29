@@ -37,6 +37,21 @@
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       line-height: 1.45;
     }
+    body.night {
+      --ink: #edf8f0;
+      --muted: #a9c1b3;
+      --line: #315344;
+      --paper: #0c1e15;
+      --card: #123024;
+      --navy: #071b12;
+      --navy-2: #174b34;
+      --shadow: 0 18px 50px rgba(0,0,0,.22);
+      background: radial-gradient(circle at 100% 0, rgba(61,132,88,.2), transparent 32%), var(--paper);
+    }
+    body.night .topbar { background: rgba(12,30,21,.88); }
+    body.night input, body.night select, body.night textarea { background: #10291e; color: var(--ink); }
+    body.night .month-chip, body.night .statement-table-category { background: #10291e; color: var(--ink); }
+    body.night .progress { background: #244536; }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
     .app-shell { display: flex; min-height: 100vh; }
@@ -289,6 +304,18 @@
     .statement-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .statement-filter { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 800; }
     .statement-filter select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; }
+    .password-modal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 18px; background: rgba(8,28,18,.58); backdrop-filter: blur(6px); }
+    .password-modal[hidden] { display: none; }
+    .password-card { width: min(100%, 430px); padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 80px rgba(0,0,0,.22); }
+    .password-icon { width: 42px; height: 42px; display: grid; place-items: center; margin-bottom: 14px; border-radius: 13px; background: var(--mint); color: var(--navy); font-size: 21px; }
+    .password-card h2 { margin: 0 0 5px; }
+    .password-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .password-file-name { margin: 15px 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(198,241,212,.22); color: var(--ink); font-size: 11px; font-weight: 800; overflow-wrap: anywhere; }
+    .password-input-row { display: flex; align-items: center; gap: 7px; margin-top: 14px; }
+    .password-input-row input { flex: 1; }
+    .password-toggle { flex: 0 0 auto; padding: 9px 10px; }
+    .password-error { min-height: 18px; margin-top: 8px !important; color: #c86f50 !important; font-weight: 750; }
+    .password-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
     .empty { padding: 30px 10px; color: var(--muted); text-align: center; font-size: 12px; }
     .toast { position: fixed; right: 25px; bottom: 25px; z-index: 20; max-width: 310px; padding: 13px 16px; border-radius: 12px; background: var(--navy); color: white; font-size: 12px; font-weight: 700; box-shadow: 0 12px 35px rgba(21,35,44,.25); transform: translateY(20px); opacity: 0; pointer-events: none; transition: .25s ease; }
@@ -345,7 +372,7 @@
         <button class="nav-btn" data-view="weekly"><span class="nav-icon">▦</span>Weekly Review</button>
         <button class="nav-btn" data-view="monthly"><span class="nav-icon">▥</span>Monthly Budget</button>
         <button class="nav-btn" data-view="goals"><span class="nav-icon">◎</span>Savings Goals</button>
-        <button class="nav-btn" data-view="insights"><span class="nav-icon">✦</span>Smart Insights</button>
+        <button class="nav-btn" data-view="insights"><span class="nav-icon">✦</span>Money Coach</button>
         <button class="nav-btn" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
       </nav>
       <div class="nav-label">Details</div>
@@ -362,7 +389,7 @@
         <button class="nav-btn" data-view="weekly">Weekly</button>
         <button class="nav-btn" data-view="monthly">Monthly</button>
         <button class="nav-btn" data-view="goals">Goals</button>
-        <button class="nav-btn" data-view="insights">Insights</button>
+        <button class="nav-btn" data-view="insights">Coach</button>
         <button class="nav-btn" data-view="settings">Settings</button>
         <button class="nav-btn" data-view="statement">Import</button>
       </div>
@@ -416,9 +443,9 @@
 
         <section class="view" id="view-analytics">
           <div class="page-head"><div><div class="eyebrow">Analytics</div><h1>Understand your money.</h1><p class="subtle">Simple patterns from your real imported transactions—no invented figures and no judgement.</p></div><div class="page-head-actions"><button class="btn mint" data-view="statement">Upload statement</button></div></div>
-          <div class="card ask-card"><div class="card-head"><div><div class="eyebrow">Ask Your Money</div><h2>Ask a plain-language question</h2><p class="subtle">Try “How much did I spend on food this month?” or “How much did I pay Rahul?”</p></div></div><div class="ask-row"><input id="ask-money-input" type="search" placeholder="Ask about your imported transactions" /><button class="btn primary" id="ask-money-btn" type="button">Ask</button></div><div class="ask-answer" id="ask-money-answer">Your answer will be calculated from the transactions saved on this device.</div></div>
           <div class="stat-grid" id="analytics-stats"></div>
           <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Top merchants & people</h2><p class="subtle">Click a name to see its transactions.</p></div></div><input id="merchant-search" type="search" placeholder="Search merchants or recipients" /><div class="merchant-list" id="merchant-list"></div><div id="merchant-detail"></div></div><div class="card"><div class="card-head"><div><h2>Your spending habits</h2><p class="subtle">Friendly observations from this month.</p></div></div><div id="spending-habits"></div></div></div>
+          <div class="card" style="margin-top:18px"><div class="card-head"><div><h2>Money received from</h2><p class="subtle">Incoming payments are kept separate from spending.</p></div></div><input id="recipient-search" type="search" placeholder="Search senders or incoming references" /><div class="merchant-list" id="recipient-list"></div><div id="recipient-detail"></div></div>
           <div class="card"><div class="card-head"><div><h2>Compare months</h2><p class="subtle">Compare any two of the last six months. Empty or partial months are labelled clearly.</p></div><div class="comparison-controls"><label>Month A<select id="compare-month-a"></select></label><label>Month B<select id="compare-month-b"></select></label></div></div><div class="stat-grid" id="comparison-stats"></div><div class="table-wrap"><table><thead><tr><th>Category</th><th id="compare-heading-a">Month A</th><th id="compare-heading-b">Month B</th><th>Change</th></tr></thead><tbody id="comparison-table"></tbody></table></div></div>
           <div class="card"><div class="card-head"><div><h2>Recurring payments</h2><p class="subtle">Possible repeats are suggestions until you confirm them.</p></div></div><div id="recurring-list"></div></div>
         </section>
@@ -456,7 +483,7 @@
         <section class="view" id="view-settings">
           <div class="page-head"><div><div class="eyebrow">Settings</div><h1>Your plan, your rules.</h1><p class="subtle">Control planning assumptions, explicitly entered net worth, backups, and privacy from one place.</p></div></div>
           <div class="settings-grid">
-            <div class="card"><div class="card-head"><div><h2>Planning preferences</h2><p class="subtle">These are optional planning inputs, not bank balances.</p></div></div><form class="add-form" id="settings-form"><label>Daily budget (₹)<input id="settings-daily-budget" type="number" min="0" step="100" placeholder="0" /></label><label>Configured monthly income (₹)<input id="settings-income" type="number" min="0" step="100" placeholder="0" /></label><div class="form-actions"><button class="btn primary" type="submit">Save preferences</button></div></form><p class="subtle" style="margin:14px 0 0;font-size:11px">When configured income is zero, Payday Mode uses actual imported incoming transactions.</p></div>
+            <div class="card"><div class="card-head"><div><h2>Planning preferences</h2><p class="subtle">These are optional planning inputs, not bank balances.</p></div></div><form class="add-form" id="settings-form"><label>Daily budget (₹)<input id="settings-daily-budget" type="number" min="0" step="100" placeholder="0" /></label><label>Configured monthly income (₹)<input id="settings-income" type="number" min="0" step="100" placeholder="0" /></label><label>Theme<select id="settings-theme"><option value="forest">Forest green</option><option value="night">Night mode</option></select></label><div class="form-actions"><button class="btn primary" type="submit">Save preferences</button></div></form><p class="subtle" style="margin:14px 0 0;font-size:11px">When configured income is zero, Payday Mode uses actual imported incoming transactions.</p></div>
             <div class="card"><div class="card-head"><div><h2>Privacy & backup</h2><p class="subtle">Statements and transactions stay in this browser unless you export them.</p></div></div><div class="privacy-actions"><button class="btn" id="restore-json-btn" type="button">Restore JSON backup</button><input class="statement-file" id="restore-json-file" type="file" accept="application/json,.json" /><button class="btn danger-btn" id="clear-all-data-btn" type="button">Clear all financial data</button></div><p class="subtle" style="margin:14px 0 0;font-size:11px">No UPI PINs, OTPs, banking passwords, or bank login access are requested. Statement PDFs are parsed locally.</p><div class="pill" id="settings-data-status" style="margin-top:14px">Stored locally</div></div>
           </div>
           <div class="card" style="margin-top:18px"><div class="card-head"><div><div class="eyebrow">Net worth</div><h2>Assets and liabilities you choose to enter</h2><p class="subtle">Add a savings account, investment, cash reserve, credit card or loan only when you want it included.</p></div></div><form class="add-form" id="net-worth-form"><div class="form-row"><label>Type<select id="net-worth-type"><option value="asset">Asset</option><option value="liability">Liability</option></select></label><label>Name<input id="net-worth-name" type="text" maxlength="45" placeholder="e.g. Emergency fund" required /></label></div><div class="form-row"><label>Current amount (₹)<input id="net-worth-amount" type="number" min="0" step="100" placeholder="0" required /></label><div class="form-actions" style="align-items:end"><button class="btn primary" type="submit">Add to net worth</button></div></div></form><div class="net-worth-list" id="net-worth-list"></div></div>
@@ -475,9 +502,9 @@
             <div class="card">
               <div class="card-head"><div><h2>Import safely</h2><p class="subtle">No bank login, UPI PIN, OTP, or account password is requested.</p></div></div>
               <form class="add-form" id="statement-form">
-                <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,.pdf,text/csv,text/tab-separated-values,application/json,application/pdf" />
+                <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,.pdf,.xlsx,.xls,text/csv,text/tab-separated-values,application/json,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />
                 <label>Paste statement text <span style="font-weight:500">(optional)</span><textarea id="statement-text" placeholder="Date,Description,Debit,Credit,Balance\n01/11/2026,Salary,,50000,50000\n02/11/2026,Groceries,1800,,48200"></textarea></label>
-                <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / Google Pay PDF supported</span><span>Parsed locally</span></div>
+                <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / Google Pay PDF / bank PDF supported</span><span>Parsed locally</span></div>
                 <div class="form-actions"><button class="btn primary" type="button" id="analyze-statement-btn">Check pasted statement</button><button class="btn mint" type="submit" id="import-statement-submit" style="display:none" disabled>Confirm import</button></div>
               </form>
             </div>
@@ -488,7 +515,7 @@
               <div class="budget-row"><div class="budget-label"><span>Money received</span><span>salary + credits</span></div><div class="progress"><span style="width:100%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Spending</span><span>debits + withdrawals</span></div><div class="progress coral"><span id="statement-spend-preview-bar" style="width:0%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Left from received</span><span>received − spending</span></div><div class="progress yellow"><span id="statement-left-preview-bar" style="width:0%"></span></div></div>
-            <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs and regular bank PDFs are extracted locally in your browser. Payments are recognized from their dates, amounts, and labels such as paid, sent, received, refund, and cashback, then imported automatically into Overview by merchant category, entertainment, books, clothes and shoes, groceries, friends, father, mother, family, and other spending.</p>
+            <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs, bank PDFs, CSV/TSV, and JSON are extracted locally in your browser. Password-protected PDFs ask only for their document-opening password. Excel workbooks should be exported as CSV/TSV so they can be read offline without a third-party upload.</p>
             </div>
           </div>
           <div class="card" id="statement-library-card"><div class="card-head"><div><h2>Saved statements</h2><p class="subtle">Reopen a statement, view its extracted PDF source, upload a replacement, or delete it.</p></div><div class="page-head-actions"><button class="btn small danger-btn" id="reset-statement-data-btn" type="button">Reset imported data</button><button class="btn small" id="statement-library-upload-btn" type="button">+ Upload another</button></div></div><div class="statement-library" id="statement-library"></div></div>
@@ -500,7 +527,8 @@
         </section>
 
         <section class="view" id="view-insights">
-          <div class="page-head"><div><div class="eyebrow">Smart insights / AI coach</div><h1>Useful signals from your numbers.</h1><p class="subtle">Automatic observations from imported transactions and your plan—clear patterns, no invented totals.</p></div><div class="page-head-actions"><button class="btn mint" id="refresh-insights">Refresh insights</button></div></div>
+          <div class="page-head"><div><div class="eyebrow">Money Coach</div><h1>Useful signals from your numbers.</h1><p class="subtle">Automatic observations from imported transactions and your plan—clear patterns, no invented totals.</p></div><div class="page-head-actions"><button class="btn mint" id="refresh-insights">Refresh insights</button></div></div>
+          <div class="card ask-card" style="margin-bottom:18px"><div class="card-head"><div><div class="eyebrow">Ask Your Money</div><h2>Ask a plain-language question</h2><p class="subtle">Try “How much did I spend on food this month?” or “How much did I pay Rahul?”</p></div></div><div class="ask-row"><input id="ask-money-input" type="search" placeholder="Ask about your imported transactions" /><button class="btn primary" id="ask-money-btn" type="button">Ask</button></div><div class="ask-answer" id="ask-money-answer">Your answer will be calculated from the transactions saved on this device.</div></div>
           <div class="insight-grid" id="insights-grid"></div>
           <div class="grid-2 equal" style="margin-top:18px"><div class="card"><div class="card-head"><div><h2>Month at a glance</h2><p class="subtle">The numbers behind the signals.</p></div></div><div id="insight-glance"></div></div><div class="card"><div class="card-head"><div><h2>Planner rhythm</h2><p class="subtle">A small habit is still a habit.</p></div></div><div id="rhythm-card"></div></div></div>
         </section>
@@ -508,6 +536,17 @@
     </main>
   </div>
   <div class="toast" id="toast"></div>
+  <div class="password-modal" id="pdf-password-modal" hidden>
+    <div class="password-card" role="dialog" aria-modal="true" aria-labelledby="pdf-password-title">
+      <div class="password-icon" aria-hidden="true">⌑</div>
+      <h2 id="pdf-password-title">Unlock statement</h2>
+      <p id="pdf-password-copy">This PDF is password-protected. Enter only the document-opening password to read it locally.</p>
+      <div class="password-file-name" id="pdf-password-file-name"></div>
+      <div class="password-input-row"><input id="pdf-password-input" type="password" autocomplete="off" placeholder="PDF password" aria-label="PDF password" /><button class="btn password-toggle" id="pdf-password-toggle" type="button">Show</button></div>
+      <p class="password-error" id="pdf-password-error" aria-live="polite"></p>
+      <div class="password-actions"><button class="btn" id="pdf-password-cancel" type="button">Cancel</button><button class="btn primary" id="pdf-password-unlock" type="button">Unlock statement</button></div>
+    </div>
+  </div>
 
   <script>
     const STORAGE_KEY = 'moneymate-planner-v2';
@@ -557,7 +596,7 @@
       debts: [],
       payday: { needs: 50, wants: 30, savings: 20, manualIncome: 0 },
       netWorth: { assets: [], liabilities: [] },
-      settings: { dailyBudget: 0 },
+      settings: { dailyBudget: 0, theme: 'forest' },
       billsPaid: false,
       categoryRules: {},
       recurring: []
@@ -576,6 +615,7 @@
     if (!Array.isArray(state.netWorth.liabilities)) state.netWorth.liabilities = [];
     if (!state.settings || typeof state.settings !== 'object') state.settings = { ...seed.settings };
     state.settings = { ...seed.settings, ...state.settings };
+    state.settings.theme = state.settings.theme === 'night' ? 'night' : 'forest';
     state.income = number(state.income);
     state.payday.manualIncome = number(state.payday.manualIncome || state.income);
     state.settings.dailyBudget = number(state.settings.dailyBudget);
@@ -589,6 +629,7 @@
     let statementDraftDocument = null;
     let statementReplacementId = null;
     let statementSourceUrl = '';
+    let pdfPasswordResolver = null;
     let selectedMonthKey = iso(today).slice(0, 7);
     let compareMonthA = '';
     let compareMonthB = '';
@@ -596,6 +637,7 @@
     let selectedWeekEnd = iso(today);
 
     const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const applyTheme = () => document.body.classList.toggle('night', state.settings.theme === 'night');
     const statementDocumentFor = id => state.statementDocuments.find(document => String(document.id) === String(id));
     const statementCategoryOptions = () => categoryOptions();
     const openStatementFileDb = () => new Promise(resolve => {
@@ -701,7 +743,7 @@
     function setView(view) {
       document.querySelectorAll('.view').forEach(node => node.classList.toggle('active', node.id === `view-${view}`));
       document.querySelectorAll('[data-view]').forEach(node => node.classList.toggle('active', node.dataset.view === view));
-      const label = { daily:'Daily Plan', weekly:'Weekly Review', overview:'Overview', transactions:'Transactions', analytics:'Analytics', budgets:'Category budgets', monthly:'Monthly Budget', goals:'Savings Goals', debts:'Bills & loans', statement:'Statements', insights:'Smart Insights', settings:'Settings' }[view];
+      const label = { daily:'Daily Plan', weekly:'Weekly Review', overview:'Overview', transactions:'Transactions', analytics:'Analytics', budgets:'Category budgets', monthly:'Monthly Budget', goals:'Savings Goals', debts:'Bills & loans', statement:'Statements', insights:'Money Coach', settings:'Settings' }[view];
       document.getElementById('breadcrumb-view').textContent = label;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (view === 'daily') renderDailyPlan();
@@ -745,6 +787,25 @@
       if (!target) return;
       const groups = merchantGroups(rows, search).slice(0, 12);
       target.innerHTML = groups.length ? groups.map(group => '<button class="merchant-row" type="button" data-merchant="' + escapeHtml(group.merchant) + '"><span><strong>' + escapeHtml(group.merchant) + '</strong><span>' + group.count + ' transaction' + (group.count === 1 ? '' : 's') + '</span></span><span class="merchant-total">' + money(group.total) + '</span></button>').join('') : '<div class="empty">No matching merchants or people yet.</div>';
+    }
+    const recipientGroups = (rows, search = '') => {
+      const needle = normalizedTransactionText(search);
+      const groups = {};
+      rows.filter(row => transactionKind(row) === 'income').forEach(row => {
+        const recipient = merchantForRow(row) || 'Unidentified';
+        if (needle && !normalizedTransactionText(recipient).includes(needle)) return;
+        if (!groups[recipient]) groups[recipient] = { merchant: recipient, total: 0, count: 0, rows: [] };
+        groups[recipient].total += number(row.amount);
+        groups[recipient].count += 1;
+        groups[recipient].rows.push(row);
+      });
+      return Object.values(groups).sort((a, b) => b.total - a.total);
+    };
+    function renderRecipientList(rows, search = '') {
+      const target = document.getElementById('recipient-list');
+      if (!target) return;
+      const groups = recipientGroups(rows, search).slice(0, 12);
+      target.innerHTML = groups.length ? groups.map(group => '<button class="merchant-row" type="button" data-recipient="' + escapeHtml(group.merchant) + '"><span><strong>' + escapeHtml(group.merchant) + '</strong><span>' + group.count + ' incoming transaction' + (group.count === 1 ? '' : 's') + '</span></span><span class="merchant-total">' + money(group.total) + '</span></button>').join('') : '<div class="empty">No incoming payments match yet.</div>';
     }
 
     function renderDailyPlan() {
@@ -798,10 +859,13 @@
     }
 
     function renderSettings() {
+      applyTheme();
       const daily = document.getElementById('settings-daily-budget');
       const income = document.getElementById('settings-income');
+      const theme = document.getElementById('settings-theme');
       if (daily && document.activeElement !== daily) daily.value = number(state.settings.dailyBudget) || '';
       if (income && document.activeElement !== income) income.value = number(state.payday.manualIncome || state.income) || '';
+      if (theme && document.activeElement !== theme) theme.value = state.settings.theme;
       renderNetWorth();
     }
 
@@ -990,6 +1054,7 @@
       const activeDays = Object.entries(spending.reduce((map, row) => { map[row.date] = (map[row.date] || 0) + 1; return map; }, {})).sort((a, b) => b[1] - a[1]);
       document.getElementById('analytics-stats').innerHTML = [renderStat('Spent this month', money(spent), spending.length + ' spending rows', '↘'), renderStat('Average per day', money(Math.round(spent / Math.max(new Date().getDate(), 1))), 'based on this month', '◷'), renderStat('Top category', topCategory && topCategory[1] ? topCategory[0] : 'None yet', topCategory && topCategory[1] ? money(topCategory[1]) : 'Import a statement', '✦'), renderStat('Most used merchant', groups[0] ? groups[0].merchant : 'None yet', groups[0] ? groups[0].count + ' payments' : 'No spending rows', '◎')].join('');
       renderMerchantList('merchant-list', currentRows, document.getElementById('merchant-search')?.value || '');
+      renderRecipientList(currentRows, document.getElementById('recipient-search')?.value || '');
       const biggest = spending.slice().sort((a, b) => b.amount - a.amount)[0];
       const expensiveDay = Object.entries(spending.reduce((map, row) => { map[row.date] = (map[row.date] || 0) + number(row.amount); return map; }, {})).sort((a, b) => b[1] - a[1])[0];
       const habits = [
@@ -1042,8 +1107,21 @@
       monthKey = monthMatch;
       const rows = allTransactions().filter(row => String(row.date || '').slice(0, 7) === monthKey);
       const spending = rows.filter(isSpendingTransaction);
+      const incoming = rows.filter(row => transactionKind(row) === 'income');
       const categoryMatch = financeCategories.find(category => text.includes(category.toLowerCase().split(' & ')[0]) || text.includes(category.toLowerCase()));
       const nameMatch = merchantGroups(allTransactions()).find(group => text.includes(normalizedTransactionText(group.merchant)) && normalizedTransactionText(group.merchant));
+      if (/compare|versus|vs|difference/.test(text) && /month/.test(text)) {
+        const previousKey = monthKeyOffset(-1);
+        const previousRows = allTransactions().filter(row => String(row.date || '').slice(0, 7) === previousKey);
+        const currentSpend = total(spending);
+        const previousSpend = total(previousRows.filter(isSpendingTransaction));
+        const delta = currentSpend - previousSpend;
+        return `${monthLabel(currentMonthKey())} spending is ${money(currentSpend)} versus ${money(previousSpend)} in ${monthLabel(previousKey)}—${delta === 0 ? 'no change' : delta > 0 ? money(delta) + ' higher' : money(Math.abs(delta)) + ' lower'}.`;
+      }
+      if (/(which|who|most|largest|highest)/.test(text) && /(merchant|recipient|person|received|credited|came in)/.test(text)) {
+        const receivedBy = Object.entries(incoming.reduce((map, row) => { const merchant = merchantForRow(row) || 'Unidentified'; map[merchant] = (map[merchant] || 0) + number(row.amount); return map; }, {})).sort((a, b) => b[1] - a[1])[0];
+        return receivedBy ? `${receivedBy[0]} received the most in ${monthLabel(monthKey)}: ${money(receivedBy[1])}.` : `I do not have an incoming transaction for ${monthLabel(monthKey)}.`;
+      }
       if (/biggest|largest|highest/.test(text) && /expense|payment|spend/.test(text)) { const biggest = spending.slice().sort((a, b) => b.amount - a.amount)[0]; return biggest ? 'Your biggest payment in ' + monthLabel(monthKey) + ' was ' + money(biggest.amount) + ' to ' + merchantForRow(biggest) + ' on ' + readableDate(biggest.date) + '.' : 'I do not have a spending transaction for ' + monthLabel(monthKey) + '.'; }
       if (nameMatch) { const nameRows = allTransactions().filter(row => merchantForRow(row) === nameMatch.merchant && isSpendingTransaction(row) && String(row.date || '').slice(0, 7) === monthKey); return nameRows.length ? 'You paid ' + nameMatch.merchant + ' ' + nameRows.length + ' time' + (nameRows.length === 1 ? '' : 's') + ' in ' + monthLabel(monthKey) + ', totaling ' + money(total(nameRows)) + '.' : 'I found ' + nameMatch.merchant + ', but not in ' + monthLabel(monthKey) + '.'; }
       if (categoryMatch) { const categoryRows = spending.filter(row => row.category.toLowerCase().includes(categoryMatch.toLowerCase().split(' & ')[0])); return 'You spent ' + money(total(categoryRows)) + ' on ' + categoryMatch + ' in ' + monthLabel(monthKey) + ' across ' + categoryRows.length + ' transaction' + (categoryRows.length === 1 ? '' : 's') + '.'; }
@@ -1181,14 +1259,14 @@
       const foodBudget = state.budgets['Food & dining'];
       const goal = [...state.goals].sort((a,b) => pct(b.saved,b.target)-pct(a.saved,a.target))[0];
       const cards = [
-        { cls:'green', icon:'↘', title: top[1] ? `${top[0]} is your biggest lane` : 'Start with one small log', text: top[1] ? `${money(top[1])} has gone here this month. Knowing your biggest lane makes the next decision easier.` : 'Add an expense and your planner will start finding useful patterns.' },
+        { cls:'green', icon:'↘', title: top[1] ? `${top[0]} is your biggest lane` : 'Import your first statement', text: top[1] ? `${money(top[1])} has gone here this month. Knowing your biggest lane makes the next decision easier.` : 'Upload a Google Pay or bank statement and your coach will find useful patterns.' },
         { cls: food > foodBudget ? 'coral' : 'yellow', icon: food > foodBudget ? '!' : '◌', title: food > foodBudget ? 'Food is over its plan' : 'Food is within its plan', text: food > foodBudget ? `You are ${money(food - foodBudget)} over the Food & dining budget. A lighter week could bring it back.` : `${money(Math.max(0, foodBudget-food))} remains in your Food & dining budget.` },
         { cls:'green', icon:'✦', title: `${pct(saved,income)}% is available to direct`, text: goal ? `${money(goal.saved)} is already moving toward ${escapeHtml(goal.name)}. Keep the next contribution small and automatic.` : 'Create a savings goal so available money has somewhere specific to go.' }
       ];
       document.getElementById('insights-grid').innerHTML = cards.map(card => `<div class="insight ${card.cls}"><div class="insight-icon">${card.icon}</div><h3>${card.title}</h3><p>${card.text}</p></div>`).join('');
       document.getElementById('insight-glance').innerHTML = `<div class="budget-row"><div class="budget-label"><span>Income</span><span>${money(income)}</span></div><div class="progress"><span style="width:100%"></span></div></div><div class="budget-row"><div class="budget-label"><span>Logged spending</span><span>${money(spent)}</span></div><div class="progress coral"><span style="width:${pct(spent,income)}%"></span></div></div><div class="budget-row"><div class="budget-label"><span>Available / saved</span><span>${money(saved)}</span></div><div class="progress yellow"><span style="width:${pct(saved,income)}%"></span></div></div>`;
       const daysLogged = new Set(month.map(row => row.date)).size;
-      document.getElementById('rhythm-card').innerHTML = `<div class="metric-large">${daysLogged}</div><div class="metric-caption">days logged this month</div><div style="height:16px"></div><p class="subtle" style="font-size:11px">${daysLogged >= 15 ? 'You have enough data for a useful monthly picture.' : 'Keep logging for a couple more weeks and the patterns will get sharper.'}</p><div class="budget-foot"><span>Planner rhythm</span><span>${daysLogged >= 15 ? 'Strong' : 'Building'}</span></div><div class="progress" style="margin-top:7px"><span style="width:${Math.min(100,Math.round(daysLogged/20*100))}%"></span></div>`;
+      document.getElementById('rhythm-card').innerHTML = `<div class="metric-large">${daysLogged}</div><div class="metric-caption">statement activity days this month</div><div style="height:16px"></div><p class="subtle" style="font-size:11px">${daysLogged >= 15 ? 'You have enough imported data for a useful monthly picture.' : 'Import more statement history and the patterns will get sharper.'}</p><div class="budget-foot"><span>Planner rhythm</span><span>${daysLogged >= 15 ? 'Strong' : 'Building'}</span></div><div class="progress" style="margin-top:7px"><span style="width:${Math.min(100,Math.round(daysLogged/20*100))}%"></span></div>`;
     }
 
     const normalizeHeader = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -1487,10 +1565,41 @@
       });
       if (changed) save();
     };
+    const closePdfPasswordModal = () => {
+      const modal = document.getElementById('pdf-password-modal');
+      const input = document.getElementById('pdf-password-input');
+      if (modal) modal.hidden = true;
+      if (input) { input.value = ''; input.type = 'password'; }
+      document.getElementById('pdf-password-error').textContent = '';
+    };
+    const requestPdfPassword = (fileName, incorrect = false) => new Promise((resolve, reject) => {
+      pdfPasswordResolver = { resolve, reject };
+      document.getElementById('pdf-password-file-name').textContent = fileName;
+      document.getElementById('pdf-password-copy').textContent = incorrect ? 'That password did not unlock the PDF. Try the document-opening password again.' : 'This PDF is password-protected. Enter only the document-opening password to read it locally.';
+      document.getElementById('pdf-password-error').textContent = incorrect ? 'Incorrect PDF password. Nothing was saved.' : '';
+      const input = document.getElementById('pdf-password-input');
+      input.value = '';
+      input.type = 'password';
+      document.getElementById('pdf-password-toggle').textContent = 'Show';
+      document.getElementById('pdf-password-modal').hidden = false;
+      setTimeout(() => input.focus(), 0);
+    });
     const extractPdfStatementText = async file => {
       const pdfjsLib = await import('./pdf.min.mjs');
       pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', document.baseURI).href;
-      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const data = await file.arrayBuffer();
+      const pdf = await new Promise((resolve, reject) => {
+        let cancelled = false;
+        const loadingTask = pdfjsLib.getDocument({ data });
+        loadingTask.onPassword = (callback, reason) => {
+          requestPdfPassword(file.name, reason === 2).then(password => callback(password)).catch(error => {
+            cancelled = true;
+            loadingTask.destroy();
+            reject(error);
+          });
+        };
+        loadingTask.promise.then(resolve).catch(error => { if (!cancelled) reject(error); });
+      });
       const pages = [];
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
@@ -1663,6 +1772,14 @@
         if (detail) detail.innerHTML = '<div class="eyebrow">' + escapeHtml(merchant) + '</div><p class="subtle">' + money(total(rows)) + ' across ' + rows.length + ' transaction' + (rows.length === 1 ? '' : 's') + '</p>' + rows.slice(0, 12).map(row => '<div class="activity-item"><div><div class="activity-title">' + escapeHtml(row.note || 'Unidentified') + '</div><div class="activity-meta">' + readableDate(row.date) + ' · ' + escapeHtml(row.category || 'Other') + '</div></div><div class="activity-amount">' + money(row.amount) + '</div></div>').join('');
         return;
       }
+      const recipientBtn = event.target.closest('[data-recipient]');
+      if (recipientBtn) {
+        const recipient = recipientBtn.dataset.recipient;
+        const rows = allTransactions().filter(row => merchantForRow(row) === recipient && transactionKind(row) === 'income');
+        const detail = document.getElementById('recipient-detail');
+        if (detail) detail.innerHTML = '<div class="eyebrow">' + escapeHtml(recipient) + '</div><p class="subtle">' + money(total(rows)) + ' across ' + rows.length + ' incoming transaction' + (rows.length === 1 ? '' : 's') + '</p>' + rows.slice(0, 12).map(row => '<div class="activity-item"><div><div class="activity-title">' + escapeHtml(row.note || 'Incoming payment') + '</div><div class="activity-meta">' + readableDate(row.date) + ' Â· ' + escapeHtml(row.category || 'Income') + '</div></div><div class="activity-amount statement-income">+' + money(row.amount) + '</div></div>').join('');
+        return;
+      }
       const confirmRecurring = event.target.closest('[data-confirm-recurring]');
       if (confirmRecurring) { state.recurring = [...state.recurring.filter(item => item.merchant !== confirmRecurring.dataset.confirmRecurring), { merchant: confirmRecurring.dataset.confirmRecurring, confirmed: true, dismissed: false }]; save(); renderAnalytics(); showToast('Recurring payment confirmed'); return; }
       const dismissRecurring = event.target.closest('[data-dismiss-recurring]');
@@ -1781,7 +1898,7 @@
       if (totalPercent !== 100) { status.textContent = 'Make the three percentages total 100%.'; status.style.color = '#f5b099'; return; }
       save(); status.textContent = 'Allocation saved locally.'; status.style.color = 'var(--mint)'; updateSplit(); showToast('Payday allocation saved');
     });
-    document.getElementById('settings-form').addEventListener('submit', event => { event.preventDefault(); state.settings.dailyBudget = number(document.getElementById('settings-daily-budget').value); state.income = number(document.getElementById('settings-income').value); state.payday.manualIncome = state.income; save(); renderAll(); showToast('Planning preferences saved'); });
+    document.getElementById('settings-form').addEventListener('submit', event => { event.preventDefault(); state.settings.dailyBudget = number(document.getElementById('settings-daily-budget').value); state.income = number(document.getElementById('settings-income').value); state.payday.manualIncome = state.income; state.settings.theme = document.getElementById('settings-theme').value === 'night' ? 'night' : 'forest'; save(); renderAll(); showToast('Planning preferences saved'); });
     document.getElementById('net-worth-form').addEventListener('submit', event => {
       event.preventDefault();
       const type = document.getElementById('net-worth-type').value;
@@ -1796,6 +1913,7 @@
       node.addEventListener(node.tagName === 'SELECT' ? 'change' : 'input', renderTransactions);
     });
     document.getElementById('merchant-search').addEventListener('input', renderAnalytics);
+    document.getElementById('recipient-search').addEventListener('input', renderAnalytics);
     document.getElementById('compare-month-a').addEventListener('change', event => { compareMonthA = event.target.value; renderMonthComparison(); });
     document.getElementById('compare-month-b').addEventListener('change', event => { compareMonthB = event.target.value; renderMonthComparison(); });
     document.getElementById('ask-money-btn').addEventListener('click', () => { document.getElementById('ask-money-answer').textContent = answerMoneyQuestion(document.getElementById('ask-money-input').value); });
@@ -1818,6 +1936,7 @@
         state.income = number(state.income);
         state.payday.manualIncome = number(state.payday.manualIncome || state.income);
         state.settings.dailyBudget = number(state.settings.dailyBudget);
+        state.settings.theme = state.settings.theme === 'night' ? 'night' : 'forest';
         save();
         recategorizeStatementTransactions();
         renderAll();
@@ -1873,7 +1992,7 @@
       statementDraftDocument = null;
       statementReplacementId = null;
       document.getElementById('statement-form').reset();
-      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF supported';
+      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF / bank PDF supported';
       renderAll();
       renderStatement();
       return fresh.length;
@@ -1894,7 +2013,7 @@
       closeStatementSource();
       save();
       document.getElementById('statement-form').reset();
-      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF supported';
+      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / Google Pay PDF / bank PDF supported';
       renderAll();
       showToast('All imported statement data was reset');
     });
@@ -1902,11 +2021,39 @@
     document.getElementById('statement-display-filter').addEventListener('change', () => { renderAll(); });
     document.getElementById('monthly-month-select').addEventListener('change', event => { selectedMonthKey = event.target.value; renderMonthly(); });
     document.getElementById('recategorize-statements-btn').addEventListener('click', () => { recategorizeStatementTransactions(); renderAll(); showToast('All statement rows re-categorized'); });
+    document.getElementById('pdf-password-toggle').addEventListener('click', () => {
+      const input = document.getElementById('pdf-password-input');
+      const visible = input.type === 'text';
+      input.type = visible ? 'password' : 'text';
+      document.getElementById('pdf-password-toggle').textContent = visible ? 'Show' : 'Hide';
+    });
+    document.getElementById('pdf-password-unlock').addEventListener('click', () => {
+      const input = document.getElementById('pdf-password-input');
+      if (!pdfPasswordResolver) return;
+      if (!input.value) { document.getElementById('pdf-password-error').textContent = 'Enter the PDF document password to continue.'; input.focus(); return; }
+      const pending = pdfPasswordResolver;
+      pdfPasswordResolver = null;
+      const password = input.value;
+      closePdfPasswordModal();
+      pending.resolve(password);
+    });
+    document.getElementById('pdf-password-cancel').addEventListener('click', () => {
+      if (!pdfPasswordResolver) { closePdfPasswordModal(); return; }
+      const pending = pdfPasswordResolver;
+      pdfPasswordResolver = null;
+      closePdfPasswordModal();
+      pending.reject(new Error('PDF password entry cancelled.'));
+    });
+    document.getElementById('pdf-password-input').addEventListener('keydown', event => {
+      if (event.key === 'Enter') document.getElementById('pdf-password-unlock').click();
+      if (event.key === 'Escape') document.getElementById('pdf-password-cancel').click();
+    });
     document.getElementById('statement-file').addEventListener('change', async event => {
       const file = event.target.files[0];
       if (!file) return;
       document.getElementById('statement-file-name').textContent = file.name;
       try {
+        if (/\.xlsx?$/i.test(file.name)) throw new Error('Excel workbooks are not parsed directly offline yet. Export this sheet as CSV or TSV and upload it again.');
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         const extractedText = isPdf ? await extractPdfStatementText(file) : await file.text();
         statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: file.name, kind: isPdf ? 'pdf' : 'text', importedAt: new Date().toISOString(), text: extractedText, rowCount: 0 };
@@ -1920,7 +2067,7 @@
         statementDraftDocument = null;
         statementReplacementId = null;
         renderStatementPreview();
-        const detail = error && error.message ? ' ' + String(error.message).slice(0, 120) : '';
+        const detail = error && error.message ? ' ' + String(error.message).slice(0, 160) : '';
         showToast('Could not read that file.' + detail + ' Try copying its table into the text box.');
       }
     });
