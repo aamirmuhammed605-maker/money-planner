@@ -353,9 +353,9 @@
             <div class="card">
               <div class="card-head"><div><h2>Import safely</h2><p class="subtle">No bank login, UPI PIN, OTP, or account password is requested.</p></div></div>
               <form class="add-form" id="statement-form">
-                <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/tab-separated-values,application/json" />
+                <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,.pdf,text/csv,text/tab-separated-values,application/json,application/pdf" />
                 <label>Paste statement text <span style="font-weight:500">(optional)</span><textarea id="statement-text" placeholder="Date,Description,Debit,Credit,Balance\n01/11/2026,Salary,,50000,50000\n02/11/2026,Groceries,1800,,48200"></textarea></label>
-                <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON supported</span><span>Parsed locally</span></div>
+                <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / PDF supported</span><span>Parsed locally</span></div>
                 <div class="form-actions"><button class="btn" type="button" id="analyze-statement-btn">Preview rows</button><button class="btn primary" type="submit" id="import-statement-submit" disabled>Import preview</button></div>
               </form>
             </div>
@@ -366,7 +366,7 @@
               <div class="budget-row"><div class="budget-label"><span>Money received</span><span>salary + credits</span></div><div class="progress"><span style="width:100%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Spending</span><span>debits + withdrawals</span></div><div class="progress coral"><span id="statement-spend-preview-bar" style="width:0%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Left from received</span><span>received − spending</span></div><div class="progress yellow"><span id="statement-left-preview-bar" style="width:0%"></span></div></div>
-              <p class="subtle" style="margin:18px 0 0;font-size:11px">For best results export your bank or UPI history as CSV/Excel-saved CSV, or paste the rows here. PDF files can be copied and pasted as tab-separated text.</p>
+              <p class="subtle" style="margin:18px 0 0;font-size:11px">For best results export your bank or UPI history as CSV/Excel-saved CSV. PDF statements are extracted locally in your browser and should be reviewed in the preview before importing.</p>
             </div>
           </div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
@@ -745,6 +745,63 @@
       return { id: 'statement-' + Date.now() + '-' + index, fingerprint, date, note, category, type, amount, balance: balanceValue, account: 'Bank statement', time: '00:00', order: index };
     };
     const normalizeStatementRows = text => parseStatementRows(text).map(statementRowFromRaw).filter(Boolean);
+    const extractPdfStatementText = async file => {
+      const pdfjsLib = await import('./pdf.min.mjs');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', document.baseURI).href;
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const pages = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const items = content.items.filter(item => String(item.str || '').trim()).map(item => ({
+          text: String(item.str).trim(),
+          x: Number(item.transform?.[4] || 0),
+          y: Number(item.transform?.[5] || 0),
+          width: Number(item.width || 0)
+        })).sort((a, b) => b.y - a.y || a.x - b.x);
+        const lines = [];
+        items.forEach(item => {
+          let line = lines[lines.length - 1];
+          if (!line || Math.abs(line.y - item.y) > 3) {
+            line = { y: item.y, items: [] };
+            lines.push(line);
+          }
+          line.items.push(item);
+        });
+        const headerLine = lines.find(line => {
+          const text = line.items.map(item => item.text).join(' ').toLowerCase();
+          return /date|value date|transaction date/.test(text) && /(debit|withdrawal|credit|deposit)/.test(text) && /balance/.test(text);
+        });
+        const columnAnchors = headerLine ? headerLine.items
+          .slice()
+          .sort((a, b) => a.x - b.x)
+          .filter(item => /date|description|narration|particular|debit|withdrawal|credit|deposit|balance|closing/.test(item.text.toLowerCase())) : [];
+        pages.push(lines.map(line => {
+          const ordered = line.items.slice().sort((a, b) => a.x - b.x);
+          if (columnAnchors.length >= 3 && line !== headerLine) {
+            const columns = Array.from({ length: columnAnchors.length }, () => '');
+            ordered.forEach(item => {
+              let column = 0;
+              for (let index = 1; index < columnAnchors.length; index += 1) {
+                if (item.x >= columnAnchors[index].x) column = index;
+                else break;
+              }
+              columns[column] = [columns[column], item.text].filter(Boolean).join(' ');
+            });
+            return columns.join('\t');
+          }
+          const cells = [];
+          let previousRight = null;
+          ordered.forEach(item => {
+            const gap = previousRight === null ? 0 : item.x - previousRight;
+            cells.push((previousRight !== null && gap > 22 ? '\t' : (cells.length ? ' ' : '')) + item.text);
+            previousRight = Math.max(previousRight || 0, item.x + item.width);
+          });
+          return cells.join('');
+        }).join('\n'));
+      }
+      return pages.join('\n');
+    };
     const statementRowsSorted = () => [...state.statementTransactions].sort((a, b) => (b.date + String(b.order || 0).padStart(5, '0')).localeCompare(a.date + String(a.order || 0).padStart(5, '0')));
     const statementTotals = rows => {
       const received = total(rows.filter(row => row.type === 'income'));
@@ -870,8 +927,17 @@
       const file = event.target.files[0];
       if (!file) return;
       document.getElementById('statement-file-name').textContent = file.name;
-      document.getElementById('statement-text').value = await file.text();
-      analyzeStatementText();
+      try {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        document.getElementById('statement-text').value = isPdf ? await extractPdfStatementText(file) : await file.text();
+        analyzeStatementText();
+        if (isPdf) showToast('PDF text extracted locally — review the preview before importing');
+      } catch (error) {
+        document.getElementById('statement-text').value = '';
+        statementPreviewRows = [];
+        renderStatementPreview();
+        showToast('Could not read that PDF. Try copying its table into the text box.');
+      }
     });
     document.getElementById('analyze-statement-btn').addEventListener('click', analyzeStatementText);
     document.getElementById('statement-form').addEventListener('submit', event => {
@@ -883,7 +949,7 @@
       save();
       statementPreviewRows = [];
       event.target.reset();
-      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON supported';
+      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / PDF supported';
       renderAll();
       renderStatement();
       showToast(fresh.length ? fresh.length + ' new transactions imported' : 'Those rows are already in your planner');
@@ -923,7 +989,17 @@
     document.getElementById('expense-date').value = selectedDay;
     document.getElementById('goal-date').value = dayOffset(90);
     document.getElementById('debt-date').value = dayOffset(30);
-    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) navigator.serviceWorker.register('./sw.js?v=4').catch(() => {});
+    let appReloadedForUpdate = false;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (appReloadedForUpdate) return;
+        appReloadedForUpdate = true;
+        window.location.reload();
+      });
+    }
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      navigator.serviceWorker.register('./sw.js?v=5').catch(() => {});
+    }
     renderAll();
   </script>
 </body>

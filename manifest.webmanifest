@@ -1,7 +1,8 @@
 {
   "name": "Money Planner",
   "short_name": "Money Planner",
-  "description": "A private, offline money planner for expenses, goals, credit cards, loans, and due dates.",
+  "id": "./money-planner.html",
+  "description": "A private, offline money planner with bank statement import, expenses, salary, goals, bills, credit cards, loans, and due dates.",
   "start_url": "./money-planner.html",
   "scope": "./",
   "display": "standalone",
