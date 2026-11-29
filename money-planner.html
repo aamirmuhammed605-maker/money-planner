@@ -317,7 +317,7 @@
         <section class="view" id="view-daily">
           <div class="daily-hero"><div><div class="eyebrow">Daily log</div><h2 id="daily-heading">Saturday, 29 November</h2></div><div class="daily-date"><label style="color:#9ab0a8">Viewing date<input type="date" id="daily-date" /></label></div></div>
           <div class="summary-strip" id="daily-summary"></div>
-          <div class="grid-2"><div class="card"><div class="card-head"><div><h2>Add a spend</h2><p class="subtle">Capture it now, remember it later.</p></div></div><form class="add-form" id="expense-form"><div class="form-row"><label>Amount (₹)<input id="expense-amount" type="number" min="1" step="1" placeholder="0" required /></label><label>Category<select id="expense-category"><option>Food & dining</option><option>Transport</option><option>Bills & utilities</option><option>Shopping</option><option>Health</option><option>Personal</option><option>Other</option></select></label></div><label>Paid with<select id="expense-account"><option>Cash / bank</option></select></label><label>What was it for?<input id="expense-note" type="text" maxlength="60" placeholder="e.g. Lunch with friends" required /></label><input id="expense-date" type="hidden" /><div class="form-hint"><span>Saved locally on this device</span><span id="daily-budget-hint">Daily budget ₹1,500</span></div><div class="form-actions"><button class="btn primary" type="submit">Add expense</button></div></form></div><div class="card"><div class="card-head"><div><h2>Today's pulse</h2><p class="subtle">How today is shaping up.</p></div></div><div id="daily-pulse"></div></div></div>
+          <div class="grid-2"><div class="card"><div class="card-head"><div><h2>Add a spend</h2><p class="subtle">Capture it now, remember it later.</p></div></div><form class="add-form" id="expense-form"><div class="form-row"><label>Amount (₹)<input id="expense-amount" type="number" min="1" step="1" placeholder="0" required /></label><label>Category<select id="expense-category"><option>Food & dining</option><option>Groceries</option><option>Transport</option><option>Bills & utilities</option><option>Shopping</option><option>Clothing & shoes</option><option>Books & education</option><option>Entertainment</option><option>Health</option><option>Personal care</option><option>Friends</option><option>Father</option><option>Mother</option><option>Family</option><option>Gifts & donations</option><option>Personal</option><option>Other</option></select></label></div><label>Paid with<select id="expense-account"><option>Cash / bank</option></select></label><label>What was it for?<input id="expense-note" type="text" maxlength="60" placeholder="e.g. Lunch with friends" required /></label><input id="expense-date" type="hidden" /><div class="form-hint"><span>Saved locally on this device</span><span id="daily-budget-hint">Daily budget ₹1,500</span></div><div class="form-actions"><button class="btn primary" type="submit">Add expense</button></div></form></div><div class="card"><div class="card-head"><div><h2>Today's pulse</h2><p class="subtle">How today is shaping up.</p></div></div><div id="daily-pulse"></div></div></div>
           <div class="card"><div class="card-head"><div><h2>Spends for this day</h2><p class="subtle">You can remove an item if you logged it by mistake.</p></div></div><div class="table-wrap"><table><thead><tr><th>Expense</th><th>Category</th><th>Paid with</th><th>Time</th><th>Amount</th><th></th></tr></thead><tbody id="daily-table"></tbody></table></div></div>
         </section>
 
@@ -367,7 +367,7 @@
               <div class="budget-row"><div class="budget-label"><span>Money received</span><span>salary + credits</span></div><div class="progress"><span style="width:100%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Spending</span><span>debits + withdrawals</span></div><div class="progress coral"><span id="statement-spend-preview-bar" style="width:0%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Left from received</span><span>received − spending</span></div><div class="progress yellow"><span id="statement-left-preview-bar" style="width:0%"></span></div></div>
-            <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs and regular bank PDFs are extracted locally in your browser. Payments are recognized from their dates, amounts, and labels such as paid, sent, received, refund, and cashback, then imported automatically into Overview by category.</p>
+            <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs and regular bank PDFs are extracted locally in your browser. Payments are recognized from their dates, amounts, and labels such as paid, sent, received, refund, and cashback, then imported automatically into Overview by merchant category, entertainment, books, clothes and shoes, groceries, friends, father, mother, family, and other spending.</p>
             </div>
           </div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
@@ -403,17 +403,28 @@
     const dateOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     const dayOffset = n => { const d = new Date(dateOnly); d.setDate(d.getDate() + n); return iso(d); };
 
+    const defaultBudgets = {
+      'Food & dining': 0,
+      'Groceries': 0,
+      'Transport': 0,
+      'Bills & utilities': 0,
+      'Shopping': 0,
+      'Clothing & shoes': 0,
+      'Books & education': 0,
+      'Entertainment': 0,
+      'Health': 0,
+      'Personal care': 0,
+      'Friends': 0,
+      'Father': 0,
+      'Mother': 0,
+      'Family': 0,
+      'Gifts & donations': 0,
+      'Personal': 0,
+      'Other': 0
+    };
     const seed = {
       income: 0,
-      budgets: {
-        'Food & dining': 0,
-        'Transport': 0,
-        'Bills & utilities': 0,
-        'Shopping': 0,
-        'Health': 0,
-        'Personal': 0,
-        'Other': 0
-      },
+      budgets: { ...defaultBudgets },
       expenses: [],
       statementTransactions: [],
       goals: [],
@@ -421,6 +432,7 @@
       billsPaid: false
     };
     let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || seed;
+    state.budgets = { ...defaultBudgets, ...(state.budgets || {}) };
     if (!Array.isArray(state.expenses)) state.expenses = [];
     if (!Array.isArray(state.statementTransactions)) state.statementTransactions = [];
     if (!Array.isArray(state.goals)) state.goals = [];
@@ -443,7 +455,7 @@
     const daysUntil = date => Math.ceil((new Date(`${date}T12:00:00`) - new Date(`${iso(today)}T12:00:00`)) / 86400000);
     const commitmentLabel = type => type === 'Credit card' ? 'Card' : type === 'Loan' ? 'Loan' : 'Bill';
     const escapeHtml = value => String(value).replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#039;', '"':'&quot;' }[char]));
-    const catIcon = category => ({ 'Food & dining':'☕', 'Transport':'↗', 'Bills & utilities':'⌁', 'Shopping':'□', 'Health':'+', 'Personal':'✦', 'Other':'•' }[category] || '•');
+    const catIcon = category => ({ 'Food & dining':'☕', 'Groceries':'⌂', 'Transport':'↗', 'Bills & utilities':'⌁', 'Shopping':'□', 'Clothing & shoes':'◇', 'Books & education':'▤', 'Entertainment':'★', 'Health':'+', 'Personal care':'✦', 'Friends':'♧', 'Father':'◉', 'Mother':'◉', 'Family':'♥', 'Gifts & donations':'🎁', 'Personal':'✦', 'Other':'•' }[category] || '•');
     const renderStat = (label, value, note, symbol, warning = false) => `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-symbol">${symbol}</span></div><div class="stat-value">${value}</div><div class="stat-note ${warning ? 'warn' : ''}">${note}</div></div>`;
 
     function showToast(message) {
@@ -678,15 +690,28 @@
       return Number.isNaN(parsed.getTime()) ? '' : iso(parsed);
     };
     const categoryForStatement = (note, type) => {
-      const text = String(note || '').toLowerCase();
-      if (type === 'income') return /salary|payroll|wage|stipend|employer|remuneration/.test(text) ? 'Salary' : 'Other income';
-      if (/rent|housing|maintenance/.test(text)) return 'Bills & utilities';
-      if (/swiggy|zomato|restaurant|cafe|coffee|food|grocery|grocer|bigbasket|blinkit|zepto|dmart/.test(text)) return 'Food & dining';
-      if (/uber|ola|metro|fuel|petrol|diesel|parking|toll|rapido|transport/.test(text)) return 'Transport';
-      if (/electric|internet|broadband|mobile|airtel|jio|vi\b|recharge|utility|water/.test(text)) return 'Bills & utilities';
-      if (/amazon|flipkart|myntra|ajio|mall|shopping|store|retail/.test(text)) return 'Shopping';
-      if (/hospital|pharmacy|medical|doctor|clinic|health/.test(text)) return 'Health';
-      if (/emi|loan|credit card|card payment|finance/.test(text)) return 'Bills & utilities';
+      const text = String(note || '').toLowerCase().replace(/[|_:/-]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (type === 'income') return /salary|payroll|wage|stipend|employer|remuneration|monthly pay|pay credit/.test(text) ? 'Salary' : 'Other income';
+      const rules = [
+        ['Father', /\b(?:father|dad|daddy|papa|appa|pita|abbu|baba|father s|dad s)\b/],
+        ['Mother', /\b(?:mother|mom|mummy|mama|amma|ammi|aai|mother s|mom s)\b/],
+        ['Friends', /\b(?:friend|friends|buddy|bestie|roommate|flatmate|colleague|bro)\b/],
+        ['Family', /\b(?:family|parents|parent|brother|sister|wife|husband|spouse|uncle|aunt|son|daughter|child|home transfer)\b/],
+        ['Books & education', /\b(?:book|books|bookstore|crossword|sapna|kindle|education|course|tuition|school|college|university|udemy|coursera|exam|stationery|notebook|textbook)\b/],
+        ['Entertainment', /\b(?:movie|movies|cinema|pvr|inox|bookmyshow|netflix|prime video|amazon prime|hotstar|disney|spotify|youtube premium|game|gaming|steam|playstation|xbox|concert|event|ticket)\b/],
+        ['Clothing & shoes', /\b(?:clothing|clothes|shirt|jeans|dress|saree|kurta|t shirt|tshirt|fashion|apparel|shoe|shoes|sneaker|footwear|myntra|ajio|zudio|westside|lifestyle|pantaloons|bata|metro shoes|nike|adidas|puma)\b/],
+        ['Groceries', /\b(?:grocery|groceries|supermarket|bigbasket|blinkit|zepto|instamart|dmart|reliance fresh|more supermarket|spencer|nature s basket|easyday|jiomart|milk|vegetable|vegetables|fruit|fruits|meat|chicken)\b/],
+        ['Food & dining', /\b(?:swiggy|zomato|eatsure|restaurant|cafe|coffee|mcdonald|kfc|domino|pizza hut|subway|starbucks|haldiram|food|dine|biryani|lunch|dinner|breakfast|snack|juice|bakery)\b/],
+        ['Transport', /\b(?:uber|ola|rapido|metro|fuel|petrol|diesel|parking|toll|fastag|bus|train|irctc|redbus|flight|air india|indigo|transport|cab|auto)\b/],
+        ['Bills & utilities', /\b(?:rent|housing|maintenance|electric|electricity|internet|broadband|mobile|airtel|jio|vi|recharge|utility|water|gas|lpg|insurance|lic|wifi|emi|loan|credit card|card payment|finance)\b/],
+        ['Health', /\b(?:hospital|pharmacy|medical|medicine|doctor|clinic|health|apollo|netmeds|1mg|practo|diagnostic|lab|dentist|dental|optical)\b/],
+        ['Personal care', /\b(?:salon|barber|spa|beauty|cosmetic|cosmetics|grooming|parlour|haircut|skincare|skin care)\b/],
+        ['Gifts & donations', /\b(?:gift|donation|charity|temple|church|mosque|zakat|offering)\b/],
+        ['Shopping', /\b(?:amazon|flipkart|mall|shopping|store|retail|marketplace|reliance retail)\b/]
+      ];
+      for (const [category, pattern] of rules) if (pattern.test(text)) return category;
+      // A transfer to a person whose name is not a known shop is most useful in Friends.
+      if (/\b(?:paid|sent|transfer(?:red)?|gave)\s+(?:to|for)\b/.test(text) && !/\b(?:merchant|shop|store|mart|restaurant|cafe|company|ltd|limited|services?)\b/.test(text)) return 'Friends';
       return 'Other';
     };
     const parseDelimitedRows = text => {
@@ -816,6 +841,15 @@
     const normalizeStatementRows = text => {
       const structured = parseStatementRows(text).map(statementRowFromRaw).filter(Boolean);
       return structured.length ? structured : parseLooseStatementRows(text);
+    };
+    const recategorizeStatementTransactions = () => {
+      let changed = false;
+      state.statementTransactions = state.statementTransactions.map(row => {
+        const category = categoryForStatement(row.note, row.type);
+        if (row.category !== category) { changed = true; return { ...row, category }; }
+        return row;
+      });
+      if (changed) save();
     };
     const extractPdfStatementText = async file => {
       const pdfjsLib = await import('./pdf.min.mjs');
@@ -1077,6 +1111,7 @@
     document.getElementById('expense-date').value = selectedDay;
     document.getElementById('goal-date').value = dayOffset(90);
     document.getElementById('debt-date').value = dayOffset(30);
+    recategorizeStatementTransactions();
     let appReloadedForUpdate = false;
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -1086,7 +1121,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-    navigator.serviceWorker.register('./sw.js?v=9').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=10').catch(() => {});
     }
     renderAll();
   </script>
