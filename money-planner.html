@@ -301,6 +301,7 @@
           <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">Log today's spend</button></div></div>
           <div class="stat-grid" id="overview-stats"></div>
           <div class="card" style="margin-bottom:18px;background:linear-gradient(115deg,#eef8ef,#ffffff);border-color:#cfe7d5"><div class="card-head" style="margin-bottom:0"><div><div class="eyebrow">New</div><h2>Import your bank statement</h2><p class="subtle">Add salary, spending, categories, remaining money, and balance from one file.</p></div><button class="btn primary" data-view="statement">Open bank statement</button></div></div>
+          <div class="card" id="overview-statement-summary" style="display:none;margin-bottom:18px"></div>
           <div class="grid-2">
             <div class="card"><div class="card-head"><div><h2>Spending this week</h2><p class="subtle">Keep the small things visible.</p></div><button class="btn small" data-view="weekly">View week</button></div><div class="bar-chart" id="week-chart"></div></div>
             <div class="card"><div class="card-head"><div><h2>Budget health</h2><p class="subtle">Your monthly plan at a glance.</p></div><span class="pill" id="budget-status">On track</span></div><div id="budget-list"></div></div>
@@ -366,7 +367,7 @@
               <div class="budget-row"><div class="budget-label"><span>Money received</span><span>salary + credits</span></div><div class="progress"><span style="width:100%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Spending</span><span>debits + withdrawals</span></div><div class="progress coral"><span id="statement-spend-preview-bar" style="width:0%"></span></div></div>
               <div class="budget-row"><div class="budget-label"><span>Left from received</span><span>received − spending</span></div><div class="progress yellow"><span id="statement-left-preview-bar" style="width:0%"></span></div></div>
-              <p class="subtle" style="margin:18px 0 0;font-size:11px">For best results export your bank or UPI history as CSV/Excel-saved CSV. PDF statements are extracted locally in your browser and should be reviewed in the preview before importing.</p>
+            <p class="subtle" style="margin:18px 0 0;font-size:11px">For best results export your bank or UPI history as CSV/Excel-saved CSV. PDF statements are extracted locally in your browser, imported automatically, and shown in Overview by category.</p>
             </div>
           </div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
@@ -495,6 +496,18 @@
       document.getElementById('budget-status').style.color = over ? '#d6804b' : '';
       const recent = [...allExpenses()].sort((a,b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)).slice(0, 5);
       document.getElementById('recent-activity').innerHTML = recent.length ? recent.map(row => `<div class="activity-item"><div class="activity-icon">${catIcon(row.category)}</div><div><div class="activity-title">${escapeHtml(row.note)}</div><div class="activity-meta">${row.category} · ${escapeHtml(row.account || 'Cash / bank')} · ${readableDate(row.date)}</div></div><div class="activity-amount">-${money(row.amount)}</div></div>`).join('') : '<div class="empty">No activity yet.</div>';
+      const overviewStatementCard = document.getElementById('overview-statement-summary');
+      const statementRows = state.statementTransactions;
+      if (!statementRows.length) {
+        overviewStatementCard.style.display = 'none';
+        overviewStatementCard.innerHTML = '';
+      } else {
+        const statementSummary = statementTotals(statementRows);
+        const statementCategories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(statementRows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+        const categoryRows = statementCategories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(statementSummary.spent, 1) * 100) + '%"></span></div></div>').join('');
+        overviewStatementCard.style.display = '';
+        overviewStatementCard.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Your statement, categorized</h2><p class="subtle">Salary, spending, and balance from your uploaded file.</p></div><button class="btn small" data-view="statement">View statement</button></div><div class="summary-strip">' + renderStat('Received', money(statementSummary.received), statementSummary.salary ? money(statementSummary.salary) + ' salary detected' : 'credits detected', '↑') + renderStat('Spent', money(statementSummary.spent), statementRows.filter(row => row.type === 'expense').length + ' categorized transactions', '↘') + renderStat('Left', money(statementSummary.left), 'received minus spending', '◌') + renderStat('Balance', statementSummary.latestBalance === null ? '—' : money(statementSummary.latestBalance), 'latest reported balance', '₹') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div>';
+      }
       renderGoals('overview-goals', 3);
       updateSplit();
     }
@@ -920,6 +933,20 @@
       if (!statementPreviewRows.length) showToast('No valid rows found. Check the date and debit / credit columns.');
       else showToast(statementPreviewRows.length + ' statement rows detected');
       renderStatementPreview();
+      return statementPreviewRows;
+    };
+    const importStatementRows = rows => {
+      if (!rows.length) return 0;
+      const existing = new Set(state.statementTransactions.map(row => row.fingerprint));
+      const fresh = rows.filter(row => !existing.has(row.fingerprint));
+      state.statementTransactions.push(...fresh);
+      save();
+      statementPreviewRows = [];
+      document.getElementById('statement-form').reset();
+      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / PDF supported';
+      renderAll();
+      renderStatement();
+      return fresh.length;
     };
     document.getElementById('import-statement-btn').addEventListener('click', () => { setView('statement'); setTimeout(() => document.getElementById('statement-file').click(), 150); });
     document.getElementById('statement-file-btn').addEventListener('click', () => document.getElementById('statement-file').click());
@@ -930,7 +957,13 @@
       try {
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         document.getElementById('statement-text').value = isPdf ? await extractPdfStatementText(file) : await file.text();
-        analyzeStatementText();
+        const rows = analyzeStatementText();
+        if (isPdf && rows.length) {
+          const imported = importStatementRows(rows);
+          setView('overview');
+          showToast(imported ? imported + ' PDF transactions imported and categorized' : 'Those PDF rows are already in your planner');
+        }
+        if (isPdf) return;
         if (isPdf) showToast('PDF text extracted locally — review the preview before importing');
       } catch (error) {
         document.getElementById('statement-text').value = '';
@@ -943,16 +976,8 @@
     document.getElementById('statement-form').addEventListener('submit', event => {
       event.preventDefault();
       if (!statementPreviewRows.length) return;
-      const existing = new Set(state.statementTransactions.map(row => row.fingerprint));
-      const fresh = statementPreviewRows.filter(row => !existing.has(row.fingerprint));
-      state.statementTransactions.push(...fresh);
-      save();
-      statementPreviewRows = [];
-      event.target.reset();
-      document.getElementById('statement-file-name').textContent = 'CSV / TSV / JSON / PDF supported';
-      renderAll();
-      renderStatement();
-      showToast(fresh.length ? fresh.length + ' new transactions imported' : 'Those rows are already in your planner');
+      const imported = importStatementRows(statementPreviewRows);
+      showToast(imported ? imported + ' new transactions imported' : 'Those rows are already in your planner');
     });
     document.getElementById('jump-debt-form').addEventListener('click', () => { document.getElementById('debt-name').focus(); });
     document.getElementById('export-btn').addEventListener('click', () => {
@@ -998,7 +1023,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      navigator.serviceWorker.register('./sw.js?v=5').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=6').catch(() => {});
     }
     renderAll();
   </script>
