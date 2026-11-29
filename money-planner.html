@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#16232c" />
+  <meta name="description" content="A private, offline money planner for expenses, goals, credit cards, loans, and due dates." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>Money Planner</title>
+  <style>
+    :root {
+      --ink: #18252c;
+      --muted: #718077;
+      --line: #dbe5dc;
+      --paper: #f4f7f1;
+      --card: #ffffff;
+      --navy: #16232c;
+      --navy-2: #20343b;
+      --mint: #b9ebcf;
+      --mint-2: #79d7a2;
+      --mint-3: #3cae79;
+      --yellow: #f1d27a;
+      --coral: #ef8e72;
+      --lavender: #bdb5f0;
+      --shadow: 0 18px 50px rgba(42, 66, 54, .09);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app-shell { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 238px;
+      position: fixed;
+      inset: 0 auto 0 0;
+      padding: 27px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      background: var(--navy);
+      color: #eff8f0;
+      z-index: 5;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 34px; }
+    .brand-mark {
+      width: 31px; height: 31px; border-radius: 10px; display: grid; place-items: center;
+      background: var(--mint-2); color: var(--navy); font-weight: 900; font-size: 15px;
+      box-shadow: 0 0 0 5px rgba(121, 215, 162, .11);
+    }
+    .brand-name { font-weight: 800; letter-spacing: -.04em; font-size: 18px; }
+    .brand-name span { color: var(--mint-2); }
+    .nav-label { padding: 0 13px 10px; color: #7d918d; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; font-weight: 800; }
+    .nav { display: grid; gap: 5px; }
+    .nav-btn {
+      border: 0; width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+      color: #aabbb4; background: transparent; padding: 11px 12px; border-radius: 11px; font-size: 13px; font-weight: 700;
+      transition: .18s ease;
+    }
+    .nav-btn:hover { color: #fff; background: rgba(255,255,255,.06); }
+    .nav-btn.active { color: var(--navy); background: var(--mint); }
+    .nav-icon { width: 19px; height: 19px; display: grid; place-items: center; font-size: 16px; opacity: .9; }
+    .sidebar-spacer { flex: 1; }
+    .offline-card { margin: 15px 8px 15px; padding: 15px; border: 1px solid rgba(185,235,207,.19); border-radius: 14px; background: rgba(185,235,207,.08); }
+    .offline-card strong { display: block; color: var(--mint); font-size: 12px; margin-bottom: 4px; }
+    .offline-card p { margin: 0; color: #8ca49c; font-size: 11px; line-height: 1.5; }
+    .side-footer { padding: 0 12px; display: flex; justify-content: space-between; color: #728580; font-size: 11px; }
+
+    .main { width: calc(100% - 238px); margin-left: 238px; min-width: 0; }
+    .topbar { height: 74px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 42px; background: rgba(244,247,241,.88); position: sticky; top: 0; z-index: 4; backdrop-filter: blur(15px); }
+    .breadcrumb { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .breadcrumb b { color: var(--ink); }
+    .top-actions { display: flex; gap: 9px; align-items: center; }
+    .btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 9px 13px; font-size: 12px; font-weight: 800; transition: .18s ease; }
+    .btn:hover { border-color: #a9c9b3; transform: translateY(-1px); }
+    .btn.primary { background: var(--navy); border-color: var(--navy); color: white; }
+    .btn.primary:hover { background: #29444b; }
+    .btn.mint { background: var(--mint); border-color: var(--mint); color: var(--navy); }
+    .btn.small { padding: 7px 10px; font-size: 11px; }
+
+    .content { max-width: 1450px; margin: 0 auto; padding: 40px 42px 70px; }
+    .view { display: none; animation: rise .28s ease both; }
+    .view.active { display: block; }
+    @keyframes rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow { color: var(--mint-3); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 900; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: clamp(29px, 3vw, 44px); line-height: 1.05; letter-spacing: -.055em; margin: 8px 0 10px; }
+    h2 { font-size: 19px; letter-spacing: -.035em; margin-bottom: 4px; }
+    h3 { font-size: 14px; margin-bottom: 2px; }
+    .subtle { color: var(--muted); font-size: 13px; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 28px; }
+    .page-head p { margin: 0; max-width: 560px; }
+    .page-head-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; }
+    .stat { min-height: 124px; padding: 18px 19px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: 0 5px 20px rgba(47,73,59,.025); }
+    .stat-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+    .stat-symbol { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 9px; font-size: 14px; background: #eef6ee; }
+    .stat-value { font-size: 27px; letter-spacing: -.055em; font-weight: 850; margin-top: 14px; }
+    .stat-note { color: var(--mint-3); margin-top: 2px; font-size: 11px; font-weight: 800; }
+    .stat-note.warn { color: #d6804b; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.48fr 1fr; gap: 18px; margin-bottom: 18px; }
+    .grid-2.equal { grid-template-columns: 1fr 1fr; }
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 22px; box-shadow: var(--shadow); }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 19px; }
+    .card-head h2 { margin-bottom: 2px; }
+    .card-head p { margin: 0; }
+
+    .bar-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 11px; align-items: end; height: 210px; padding: 18px 2px 0; }
+    .bar-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
+    .bar-value { font-size: 10px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+    .bar-track { width: min(35px, 100%); height: 145px; display: flex; align-items: flex-end; border-radius: 8px 8px 4px 4px; background: #f2f6f0; overflow: hidden; }
+    .bar-fill { width: 100%; min-height: 5px; border-radius: 8px 8px 4px 4px; background: var(--mint-2); transition: height .35s ease; }
+    .bar-col:nth-child(2n) .bar-fill { background: #a9dfc0; }
+    .bar-col.today .bar-fill { background: var(--navy); }
+    .bar-label { color: var(--muted); font-size: 10px; font-weight: 800; }
+
+    .budget-row { margin-bottom: 17px; }
+    .budget-row:last-child { margin-bottom: 0; }
+    .budget-label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 7px; font-size: 12px; font-weight: 750; }
+    .budget-label span:last-child { color: var(--muted); font-size: 11px; font-weight: 650; }
+    .progress { height: 8px; background: #eef4ed; border-radius: 99px; overflow: hidden; }
+    .progress > span { display: block; height: 100%; border-radius: inherit; background: var(--mint-3); }
+    .progress.coral > span { background: var(--coral); }
+    .progress.yellow > span { background: var(--yellow); }
+    .progress.lavender > span { background: var(--lavender); }
+    .budget-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 8px; }
+
+    .activity-list { display: grid; gap: 3px; }
+    .activity-item { display: grid; grid-template-columns: 37px 1fr auto; align-items: center; gap: 11px; padding: 10px 0; border-bottom: 1px solid #eef2ed; }
+    .activity-item:last-child { border-bottom: 0; }
+    .activity-icon { width: 35px; height: 35px; border-radius: 11px; display: grid; place-items: center; background: #eff8f0; font-size: 15px; }
+    .activity-title { font-size: 12px; font-weight: 800; }
+    .activity-meta { color: var(--muted); font-size: 10px; margin-top: 1px; }
+    .activity-amount { font-size: 12px; font-weight: 850; }
+
+    .goal-list { display: grid; gap: 14px; }
+    .goal-item { padding: 13px 0 15px; border-bottom: 1px solid #eef2ed; }
+    .goal-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .goal-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 800; margin-bottom: 7px; }
+    .goal-head span:last-child { color: var(--mint-3); }
+    .goal-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; margin-top: 6px; }
+
+    .add-form { display: grid; gap: 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 800; }
+    input, select { width: 100%; border: 1px solid var(--line); outline: 0; border-radius: 10px; background: #fbfdf9; color: var(--ink); padding: 10px 11px; font-size: 12px; }
+    input:focus, select:focus { border-color: var(--mint-3); box-shadow: 0 0 0 3px rgba(60,174,121,.12); }
+    input[type=number] { appearance: textfield; }
+    .form-hint { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 3px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 570px; }
+    th { color: var(--muted); text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .09em; padding: 0 12px 10px; border-bottom: 1px solid var(--line); }
+    td { padding: 13px 12px; border-bottom: 1px solid #eef2ed; font-size: 12px; }
+    td:first-child, th:first-child { padding-left: 0; }
+    td:last-child, th:last-child { padding-right: 0; text-align: right; }
+    .pill { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: #eef8ef; color: var(--mint-3); font-size: 10px; font-weight: 800; }
+    .icon-btn { border: 0; background: transparent; color: #9baba2; padding: 5px; font-size: 14px; }
+    .icon-btn:hover { color: var(--coral); }
+
+    .split-card { background: var(--navy); color: white; border-color: var(--navy); }
+    .split-card .subtle { color: #94ada4; }
+    .split-card .card-head { margin-bottom: 14px; }
+    .split-input { display: flex; align-items: center; gap: 7px; padding: 9px 11px; border: 1px solid rgba(185,235,207,.25); border-radius: 10px; background: rgba(255,255,255,.08); color: var(--mint); }
+    .split-input input { border: 0; padding: 0; background: transparent; color: white; font-weight: 800; min-width: 0; }
+    .split-input input:focus { box-shadow: none; }
+    .split-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 15px; }
+    .split-box { padding: 12px; border-radius: 12px; background: rgba(255,255,255,.08); }
+    .split-box .split-percent { color: var(--mint); font-size: 18px; font-weight: 900; }
+    .split-box .split-label { color: #9ab0a8; font-size: 10px; margin-top: 3px; }
+    .split-box .split-value { margin-top: 9px; font-size: 12px; font-weight: 800; }
+
+    .daily-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 19px 22px; margin-bottom: 18px; border-radius: var(--radius); background: var(--navy); color: white; }
+    .daily-hero .eyebrow { color: var(--mint); }
+    .daily-hero h2 { margin: 5px 0 0; font-size: 24px; }
+    .daily-date { display: flex; align-items: center; gap: 9px; }
+    .daily-date input { width: auto; color: var(--ink); background: white; }
+    .summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; margin-bottom: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); }
+    .summary-item { background: var(--card); padding: 17px 18px; }
+    .summary-item .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 850; }
+    .summary-item strong { display: block; margin-top: 4px; font-size: 23px; letter-spacing: -.04em; }
+
+    .section-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .metric-large { font-size: 40px; font-weight: 900; letter-spacing: -.07em; }
+    .metric-caption { color: var(--muted); font-size: 12px; }
+    .ring-layout { display: flex; align-items: center; gap: 24px; }
+    .ring { width: 135px; height: 135px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; background: conic-gradient(var(--mint-3) 0 72%, #ecf1ec 72% 100%); position: relative; }
+    .ring::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: white; }
+    .ring-content { position: relative; z-index: 1; text-align: center; }
+    .ring-content strong { display: block; font-size: 25px; letter-spacing: -.06em; }
+    .ring-content span { color: var(--muted); font-size: 10px; font-weight: 800; }
+
+    .insight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .insight { padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); }
+    .insight-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; background: #f1f8f0; margin-bottom: 13px; }
+    .insight h3 { font-size: 13px; }
+    .insight p { color: var(--muted); font-size: 11px; margin: 5px 0 0; line-height: 1.55; }
+    .insight.green .insight-icon { background: #def5e7; }
+    .insight.yellow .insight-icon { background: #fff4d4; }
+    .insight.coral .insight-icon { background: #fff0ea; }
+
+    .empty { padding: 30px 10px; color: var(--muted); text-align: center; font-size: 12px; }
+    .toast { position: fixed; right: 25px; bottom: 25px; z-index: 20; max-width: 310px; padding: 13px 16px; border-radius: 12px; background: var(--navy); color: white; font-size: 12px; font-weight: 700; box-shadow: 0 12px 35px rgba(21,35,44,.25); transform: translateY(20px); opacity: 0; pointer-events: none; transition: .25s ease; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .mobile-nav { display: none; }
+
+    @media (max-width: 1120px) {
+      .stat-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-2.equal { grid-template-columns: 1fr; }
+      .section-grid { grid-template-columns: 1fr; }
+      .insight-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 780px) {
+      .sidebar { position: static; width: 100%; height: auto; padding: 16px; display: block; }
+      .app-shell { display: block; }
+      .brand { padding: 0 6px 15px; }
+      .nav-label, .offline-card, .side-footer { display: none; }
+      .nav { display: none; }
+      .mobile-nav { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 1px; }
+      .mobile-nav .nav-btn { width: auto; min-width: max-content; padding: 8px 10px; font-size: 11px; }
+      .main { width: 100%; margin: 0; }
+      .topbar { height: 58px; padding: 0 18px; }
+      .top-actions .btn:first-child { display: none; }
+      .content { padding: 28px 18px 55px; }
+      .page-head { display: block; margin-bottom: 23px; }
+      .page-head-actions { margin-top: 16px; }
+      .stat-grid { gap: 9px; }
+      .stat { min-height: 112px; padding: 14px; }
+      .stat-value { font-size: 22px; }
+      .card { padding: 17px; }
+      .daily-hero { display: block; }
+      .daily-date { margin-top: 15px; }
+      .summary-strip { grid-template-columns: 1fr; }
+      .insight-grid { grid-template-columns: 1fr; }
+      .ring-layout { display: block; }
+      .ring { margin: 0 auto 17px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">₹</div><div class="brand-name">money<span>mate</span></div></div>
+      <div class="nav-label">Planner</div>
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-btn active" data-view="overview"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-btn" data-view="daily"><span class="nav-icon">◷</span>Daily log</button>
+        <button class="nav-btn" data-view="weekly"><span class="nav-icon">▥</span>Weekly</button>
+        <button class="nav-btn" data-view="monthly"><span class="nav-icon">▦</span>Monthly</button>
+        <button class="nav-btn" data-view="goals"><span class="nav-icon">◎</span>Goals</button>
+        <button class="nav-btn" data-view="debts"><span class="nav-icon">⌁</span>Bills & debt</button>
+        <button class="nav-btn" data-view="insights"><span class="nav-icon">✦</span>Insights</button>
+      </nav>
+      <div class="mobile-nav" aria-label="Mobile navigation">
+        <button class="nav-btn active" data-view="overview">Overview</button>
+        <button class="nav-btn" data-view="daily">Daily</button>
+        <button class="nav-btn" data-view="weekly">Weekly</button>
+        <button class="nav-btn" data-view="monthly">Monthly</button>
+        <button class="nav-btn" data-view="goals">Goals</button>
+        <button class="nav-btn" data-view="debts">Bills & debt</button>
+        <button class="nav-btn" data-view="insights">Insights</button>
+      </div>
+      <div class="sidebar-spacer"></div>
+      <div class="offline-card"><strong>Private by design</strong><p>Your numbers stay on this device. No account, no subscription, no coach.</p></div>
+      <div class="side-footer"><span>Money Planner</span><span>v1.0</span></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumb">Money Planner <span>/</span> <b id="breadcrumb-view">Overview</b></div>
+        <div class="top-actions"><button class="btn" id="share-btn">Share</button><button class="btn" id="install-btn" style="display:none">Install</button><button class="btn" id="export-btn">Export data</button><button class="btn primary" id="quick-add-btn">+ Add expense</button></div>
+      </header>
+
+      <div class="content">
+        <section class="view active" id="view-overview">
+          <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">Log today's spend</button></div></div>
+          <div class="stat-grid" id="overview-stats"></div>
+          <div class="grid-2">
+            <div class="card"><div class="card-head"><div><h2>Spending this week</h2><p class="subtle">Keep the small things visible.</p></div><button class="btn small" data-view="weekly">View week</button></div><div class="bar-chart" id="week-chart"></div></div>
+            <div class="card"><div class="card-head"><div><h2>Budget health</h2><p class="subtle">Your monthly plan at a glance.</p></div><span class="pill" id="budget-status">On track</span></div><div id="budget-list"></div></div>
+          </div>
+          <div class="grid-2">
+            <div class="card"><div class="card-head"><div><h2>Recent activity</h2><p class="subtle">Your latest logged transactions.</p></div><button class="btn small" data-view="daily">See all</button></div><div class="activity-list" id="recent-activity"></div></div>
+            <div class="card split-card"><div class="card-head"><div><h2>Payday split</h2><p class="subtle">A simple 50 / 30 / 20 starting point.</p></div><span style="font-size:18px">₹</span></div><label style="color:#9ab0a8">Monthly take-home<input id="split-income" class="split-input" type="number" min="0" value="65000" /></label><div class="split-grid" id="split-grid"></div></div>
+          </div>
+          <div class="card"><div class="card-head"><div><h2>Savings goals</h2><p class="subtle">Small deposits add up.</p></div><button class="btn small" data-view="goals">Manage goals</button></div><div class="goal-list" id="overview-goals"></div></div>
+          <div class="grid-2" style="margin-top:18px"><div class="card"><div class="card-head"><div><h2>Upcoming payments</h2><p class="subtle">Credit cards, loans, and bills due soon.</p></div><button class="btn small" data-view="debts">View all</button></div><div class="activity-list" id="overview-due-list"></div></div><div class="card"><div class="card-head"><div><h2>Debt snapshot</h2><p class="subtle">Know what is committed before you spend.</p></div></div><div id="overview-debt-summary"></div></div></div>
+        </section>
+
+        <section class="view" id="view-daily">
+          <div class="daily-hero"><div><div class="eyebrow">Daily log</div><h2 id="daily-heading">Saturday, 29 November</h2></div><div class="daily-date"><label style="color:#9ab0a8">Viewing date<input type="date" id="daily-date" /></label></div></div>
+          <div class="summary-strip" id="daily-summary"></div>
+          <div class="grid-2"><div class="card"><div class="card-head"><div><h2>Add a spend</h2><p class="subtle">Capture it now, remember it later.</p></div></div><form class="add-form" id="expense-form"><div class="form-row"><label>Amount (₹)<input id="expense-amount" type="number" min="1" step="1" placeholder="0" required /></label><label>Category<select id="expense-category"><option>Food & dining</option><option>Transport</option><option>Bills & utilities</option><option>Shopping</option><option>Health</option><option>Personal</option><option>Other</option></select></label></div><label>Paid with<select id="expense-account"><option>Cash / bank</option></select></label><label>What was it for?<input id="expense-note" type="text" maxlength="60" placeholder="e.g. Lunch with friends" required /></label><input id="expense-date" type="hidden" /><div class="form-hint"><span>Saved locally on this device</span><span id="daily-budget-hint">Daily budget ₹1,500</span></div><div class="form-actions"><button class="btn primary" type="submit">Add expense</button></div></form></div><div class="card"><div class="card-head"><div><h2>Today's pulse</h2><p class="subtle">How today is shaping up.</p></div></div><div id="daily-pulse"></div></div></div>
+          <div class="card"><div class="card-head"><div><h2>Spends for this day</h2><p class="subtle">You can remove an item if you logged it by mistake.</p></div></div><div class="table-wrap"><table><thead><tr><th>Expense</th><th>Category</th><th>Paid with</th><th>Time</th><th>Amount</th><th></th></tr></thead><tbody id="daily-table"></tbody></table></div></div>
+        </section>
+
+        <section class="view" id="view-weekly">
+          <div class="page-head"><div><div class="eyebrow">Weekly overview</div><h1>This week, clearly.</h1><p class="subtle">See your rhythm across the last seven days and spot the categories doing the most work.</p></div><div class="page-head-actions"><button class="btn mint" data-view="daily">+ Log a spend</button></div></div>
+          <div class="stat-grid" id="weekly-stats"></div>
+          <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Daily spend</h2><p class="subtle">The last seven days.</p></div></div><div class="bar-chart" id="weekly-chart"></div></div><div class="card"><div class="card-head"><div><h2>Where it went</h2><p class="subtle">Your weekly category mix.</p></div></div><div id="weekly-categories"></div></div></div>
+          <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Weekly check-in</h2><p class="subtle">A quick read on your plan.</p></div></div><div id="weekly-checkin"></div></div><div class="card"><div class="card-head"><div><h2>Bills & reminders</h2><p class="subtle">Keep fixed commitments visible.</p></div><button class="btn small" id="mark-bill-btn">Mark paid</button></div><div id="bills-list"></div></div></div>
+        </section>
+
+        <section class="view" id="view-monthly">
+          <div class="page-head"><div><div class="eyebrow">Monthly dashboard</div><h1>November, mapped out.</h1><p class="subtle">A calm monthly picture: income, commitments, spending, and what remains.</p></div></div>
+          <div class="stat-grid" id="monthly-stats"></div>
+          <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>Monthly budget</h2><p class="subtle">Your plan against actual spend.</p></div></div><div id="monthly-budget"></div></div><div class="card"><div class="card-head"><div><h2>Money position</h2><p class="subtle">The simple equation behind your month.</p></div></div><div class="ring-layout"><div class="ring" id="savings-ring"><div class="ring-content"><strong id="ring-percent">28%</strong><span>saved</span></div></div><div><div class="metric-large" id="monthly-saved">₹18,200</div><div class="metric-caption">saved this month</div><div style="height:12px"></div><div class="metric-large" id="monthly-left">₹24,980</div><div class="metric-caption">left after planned spending</div></div></div></div></div>
+          <div class="card"><div class="card-head"><div><h2>Category breakdown</h2><p class="subtle">Where November's spend is going.</p></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Remaining</th><th>Progress</th></tr></thead><tbody id="monthly-table"></tbody></table></div></div>
+        </section>
+
+        <section class="view" id="view-goals">
+          <div class="page-head"><div><div class="eyebrow">Savings goals</div><h1>Give your money somewhere to go.</h1><p class="subtle">Name the thing, set a number, and keep moving it forward.</p></div></div>
+          <div class="grid-2 equal"><div class="card"><div class="card-head"><div><h2>New savings goal</h2><p class="subtle">You can always change the plan later.</p></div></div><form class="add-form" id="goal-form"><label>Goal name<input id="goal-name" type="text" maxlength="35" placeholder="e.g. Emergency fund" required /></label><div class="form-row"><label>Target amount (₹)<input id="goal-target" type="number" min="1" placeholder="100000" required /></label><label>Already saved (₹)<input id="goal-saved" type="number" min="0" value="0" placeholder="0" /></label></div><label>Target date<input id="goal-date" type="date" required /></label><div class="form-actions"><button class="btn primary" type="submit">Create goal</button></div></form></div><div class="card"><div class="card-head"><div><h2>Goal snapshot</h2><p class="subtle">The next milestone is closer than it feels.</p></div></div><div id="goal-snapshot"></div></div></div>
+          <div class="card"><div class="card-head"><div><h2>All goals</h2><p class="subtle">Your progress, without the noise.</p></div></div><div class="goal-list" id="full-goals"></div></div>
+        </section>
+
+        <section class="view" id="view-debts">
+          <div class="page-head"><div><div class="eyebrow">Bills & debt</div><h1>Never miss a due date.</h1><p class="subtle">Track credit cards, loan payments, subscriptions, and recurring bills in one calm list.</p></div><div class="page-head-actions"><button class="btn mint" id="jump-debt-form">+ Add commitment</button></div></div>
+          <div class="stat-grid" id="debt-stats"></div>
+          <div class="grid-2 equal"><div class="card" id="debt-form-card"><div class="card-head"><div><h2>Add a commitment</h2><p class="subtle">A card payment, EMI, bill, or subscription.</p></div></div><form class="add-form" id="debt-form"><div class="form-row"><label>Type<select id="debt-type"><option>Credit card</option><option>Loan</option><option>Bill / subscription</option></select></label><label>Name<input id="debt-name" type="text" maxlength="40" placeholder="e.g. HDFC Millennia" required /></label></div><div class="form-row"><label>Amount due / EMI (₹)<input id="debt-amount" type="number" min="1" placeholder="4500" required /></label><label>Due date<input id="debt-date" type="date" required /></label></div><div class="form-row"><label>Outstanding balance (₹)<input id="debt-balance" type="number" min="0" value="0" placeholder="38200" /></label><label>Last 4 digits <span style="font-weight:500">(optional)</span><input id="debt-last4" type="text" inputmode="numeric" maxlength="4" placeholder="4812" /></label></div><div class="form-row"><label>Frequency<select id="debt-frequency"><option>Monthly</option><option>One-off</option><option>Annual</option></select></label><label>Interest rate % <span style="font-weight:500">(optional)</span><input id="debt-rate" type="number" min="0" step="0.1" placeholder="14.5" /></label></div><div class="form-actions"><button class="btn primary" type="submit">Save commitment</button></div></form></div><div class="card"><div class="card-head"><div><h2>Due next</h2><p class="subtle">The next two weeks at a glance.</p></div></div><div class="activity-list" id="due-list"></div></div></div>
+          <div class="card"><div class="card-head"><div><h2>All commitments</h2><p class="subtle">Mark a payment paid when it clears.</p></div></div><div class="table-wrap"><table><thead><tr><th>Item</th><th>Type</th><th>Due</th><th>Amount</th><th>Outstanding</th><th>Status</th><th></th></tr></thead><tbody id="debt-table"></tbody></table></div></div>
+        </section>
+
+        <section class="view" id="view-insights">
+          <div class="page-head"><div><div class="eyebrow">Smart insights</div><h1>Useful signals from your numbers.</h1><p class="subtle">Automatic observations from what you have logged—no chat, no advice theatre, just the patterns that matter.</p></div><div class="page-head-actions"><button class="btn mint" id="refresh-insights">Refresh insights</button></div></div>
+          <div class="insight-grid" id="insights-grid"></div>
+          <div class="grid-2 equal" style="margin-top:18px"><div class="card"><div class="card-head"><div><h2>Month at a glance</h2><p class="subtle">The numbers behind the signals.</p></div></div><div id="insight-glance"></div></div><div class="card"><div class="card-head"><div><h2>Planner rhythm</h2><p class="subtle">A small habit is still a habit.</p></div></div><div id="rhythm-card"></div></div></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'moneymate-planner-v2';
+    const today = new Date();
+    const iso = date => {
+      const d = new Date(date);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+    const money = value => `₹${Math.round(Number(value || 0)).toLocaleString('en-IN')}`;
+    const number = value => Math.round(Number(value || 0));
+    const readableDate = (date, options = { day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat('en-IN', options).format(new Date(`${date}T12:00:00`));
+    const fullDate = date => new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+    const dateOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const dayOffset = n => { const d = new Date(dateOnly); d.setDate(d.getDate() + n); return iso(d); };
+
+    const seed = {
+      income: 0,
+      budgets: {
+        'Food & dining': 0,
+        'Transport': 0,
+        'Bills & utilities': 0,
+        'Shopping': 0,
+        'Health': 0,
+        'Personal': 0,
+        'Other': 0
+      },
+      expenses: [],
+      goals: [],
+      debts: [],
+      billsPaid: false
+    };
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || seed;
+    if (!Array.isArray(state.expenses)) state.expenses = [];
+    if (!Array.isArray(state.goals)) state.goals = [];
+    if (!Array.isArray(state.debts)) state.debts = [];
+    if (typeof state.billsPaid !== 'boolean') state.billsPaid = false;
+    let selectedDay = iso(today);
+    let toastTimer;
+
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const monthExpenses = () => state.expenses.filter(e => e.date.slice(0, 7) === iso(today).slice(0, 7));
+    const weekExpenses = () => state.expenses.filter(e => e.date >= dayOffset(-6) && e.date <= iso(today));
+    const total = rows => rows.reduce((sum, row) => sum + number(row.amount), 0);
+    const categoryTotal = (rows, category) => total(rows.filter(row => row.category === category));
+    const pct = (a, b) => b ? Math.min(100, Math.round((a / b) * 100)) : 0;
+    const daysUntil = date => Math.ceil((new Date(`${date}T12:00:00`) - new Date(`${iso(today)}T12:00:00`)) / 86400000);
+    const commitmentLabel = type => type === 'Credit card' ? 'Card' : type === 'Loan' ? 'Loan' : 'Bill';
+    const escapeHtml = value => String(value).replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#039;', '"':'&quot;' }[char]));
+    const catIcon = category => ({ 'Food & dining':'☕', 'Transport':'↗', 'Bills & utilities':'⌁', 'Shopping':'□', 'Health':'+', 'Personal':'✦', 'Other':'•' }[category] || '•');
+    const renderStat = (label, value, note, symbol, warning = false) => `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-symbol">${symbol}</span></div><div class="stat-value">${value}</div><div class="stat-note ${warning ? 'warn' : ''}">${note}</div></div>`;
+
+    function showToast(message) {
+      const node = document.getElementById('toast');
+      node.textContent = message;
+      node.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => node.classList.remove('show'), 2500);
+    }
+
+    function setView(view) {
+      document.querySelectorAll('.view').forEach(node => node.classList.toggle('active', node.id === `view-${view}`));
+      document.querySelectorAll('[data-view]').forEach(node => node.classList.toggle('active', node.dataset.view === view));
+      const label = { overview:'Overview', daily:'Daily log', weekly:'Weekly', monthly:'Monthly', goals:'Goals', debts:'Bills & debt', insights:'Insights' }[view];
+      document.getElementById('breadcrumb-view').textContent = label;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (view === 'daily') renderDaily();
+      if (view === 'weekly') renderWeekly();
+      if (view === 'monthly') renderMonthly();
+      if (view === 'goals') renderGoals();
+      if (view === 'debts') renderDebts();
+      if (view === 'insights') renderInsights();
+    }
+
+    function renderOverview() {
+      const month = monthExpenses();
+      const spent = total(month);
+      const saved = number(state.income) - spent;
+      const savingsRate = pct(saved, state.income);
+      const splitIncomeInput = document.getElementById('split-income');
+      if (document.activeElement !== splitIncomeInput) splitIncomeInput.value = state.income;
+      document.getElementById('overview-stats').innerHTML = [
+        renderStat('Spent this month', money(spent), `${month.length} logged transactions`, '↘'),
+        renderStat('Saved this month', money(saved), `${savingsRate}% of income`, '↑'),
+        renderStat('Left to plan', money(Math.max(0, state.income - spent)), 'after logged spending', '◌'),
+        renderStat('Savings rate', `${savingsRate}%`, savingsRate >= 20 ? 'On your 20% target' : 'Room to improve', '✦', savingsRate < 20)
+      ].join('');
+      renderChart('week-chart');
+      const budgetRows = Object.entries(state.budgets).filter(([, budget]) => budget > 0);
+      document.getElementById('budget-list').innerHTML = budgetRows.slice(0, 5).map(([category, budget], index) => {
+        const actual = categoryTotal(month, category);
+        const ratio = pct(actual, budget);
+        return `<div class="budget-row"><div class="budget-label"><span>${category}</span><span>${money(actual)} / ${money(budget)}</span></div><div class="progress ${ratio > 90 ? 'coral' : index === 1 ? 'yellow' : index === 2 ? 'lavender' : ''}"><span style="width:${ratio}%"></span></div><div class="budget-foot"><span>${ratio}% used</span><span>${ratio > 90 ? 'Check this category' : `${money(Math.max(0, budget - actual))} left`}</span></div></div>`;
+      }).join('');
+      const over = budgetRows.some(([category, budget]) => categoryTotal(month, category) > budget);
+      document.getElementById('budget-status').textContent = over ? 'Needs attention' : 'On track';
+      document.getElementById('budget-status').style.background = over ? '#fff0ea' : '';
+      document.getElementById('budget-status').style.color = over ? '#d6804b' : '';
+      const recent = [...state.expenses].sort((a,b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)).slice(0, 5);
+      document.getElementById('recent-activity').innerHTML = recent.length ? recent.map(row => `<div class="activity-item"><div class="activity-icon">${catIcon(row.category)}</div><div><div class="activity-title">${escapeHtml(row.note)}</div><div class="activity-meta">${row.category} · ${escapeHtml(row.account || 'Cash / bank')} · ${readableDate(row.date)}</div></div><div class="activity-amount">-${money(row.amount)}</div></div>`).join('') : '<div class="empty">No activity yet.</div>';
+      renderGoals('overview-goals', 3);
+      updateSplit();
+    }
+
+    function renderChart(id) {
+      const rows = Array.from({ length: 7 }, (_, index) => {
+        const date = dayOffset(index - 6);
+        return { date, amount: total(state.expenses.filter(row => row.date === date)) };
+      });
+      const max = Math.max(...rows.map(row => row.amount), 1);
+      document.getElementById(id).innerHTML = rows.map(row => `<div class="bar-col ${row.date === iso(today) ? 'today' : ''}"><div class="bar-value">${row.amount ? money(row.amount).replace('₹','₹') : '—'}</div><div class="bar-track"><span class="bar-fill" style="height:${Math.max(4, Math.round(row.amount / max * 100))}%"></span></div><div class="bar-label">${new Intl.DateTimeFormat('en-IN', { weekday:'short' }).format(new Date(`${row.date}T12:00:00`))}</div></div>`).join('');
+    }
+
+    function updateSplit() {
+      const income = number(document.getElementById('split-income').value);
+      const values = [['Needs', .5], ['Wants', .3], ['Future you', .2]];
+      document.getElementById('split-grid').innerHTML = values.map(([label, ratio]) => `<div class="split-box"><div class="split-percent">${ratio*100}%</div><div class="split-label">${label}</div><div class="split-value">${money(income * ratio)}</div></div>`).join('');
+    }
+
+    function renderGoals(targetId = 'full-goals', limit = 99) {
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const goals = state.goals.slice(0, limit);
+      target.innerHTML = goals.length ? goals.map(goal => {
+        const percent = pct(goal.saved, goal.target);
+        const left = Math.max(0, number(goal.target) - number(goal.saved));
+        return `<div class="goal-item"><div class="goal-head"><span>${escapeHtml(goal.name)}</span><span>${percent}%</span></div><div class="progress"><span style="width:${percent}%"></span></div><div class="goal-meta"><span>${money(goal.saved)} of ${money(goal.target)}</span><span>${left ? `${money(left)} to go` : 'Complete'}</span></div></div>`;
+      }).join('') : '<div class="empty">No goals yet. Add one to give your savings a direction.</div>';
+      if (targetId === 'full-goals') {
+        const next = [...state.goals].sort((a,b) => pct(b.saved,b.target)-pct(a.saved,a.target))[0];
+        document.getElementById('goal-snapshot').innerHTML = next ? `<div class="metric-large">${pct(next.saved, next.target)}%</div><div class="metric-caption">${escapeHtml(next.name)} is your closest goal.</div><div style="height:22px"></div><div class="budget-label"><span>${money(next.saved)} saved</span><span>${money(next.target)} target</span></div><div class="progress"><span style="width:${pct(next.saved,next.target)}%"></span></div>` : '<div class="empty">Create your first goal to see a snapshot here.</div>';
+      }
+    }
+
+    function renderDaily() {
+      const date = selectedDay;
+      refreshExpenseAccounts();
+      document.getElementById('daily-date').value = date;
+      document.getElementById('expense-date').value = date;
+      document.getElementById('daily-heading').textContent = fullDate(date).replace(/, 2026$/, '');
+      const rows = state.expenses.filter(row => row.date === date).sort((a,b) => b.time.localeCompare(a.time));
+      const spent = total(rows);
+      const monthBudgetDaily = Math.round(state.income / 30);
+      document.getElementById('daily-budget-hint').textContent = `Daily guide ${money(monthBudgetDaily)}`;
+      document.getElementById('daily-summary').innerHTML = `<div class="summary-item"><div class="label">Spent today</div><strong>${money(spent)}</strong></div><div class="summary-item"><div class="label">Transactions</div><strong>${rows.length}</strong></div><div class="summary-item"><div class="label">Daily guide</div><strong>${money(Math.max(0, monthBudgetDaily - spent))} left</strong></div>`;
+      const ratio = pct(spent, monthBudgetDaily);
+      document.getElementById('daily-pulse').innerHTML = `<div class="metric-large">${ratio}%</div><div class="metric-caption">of your daily guide used</div><div style="height:18px"></div><div class="progress ${ratio > 100 ? 'coral' : ''}"><span style="width:${ratio}%"></span></div><div class="budget-foot"><span>${ratio > 100 ? 'Over today’s guide' : 'You are on track'}</span><span>${money(spent)} spent</span></div>`;
+      document.getElementById('daily-table').innerHTML = rows.length ? rows.map(row => `<tr><td><strong>${escapeHtml(row.note)}</strong></td><td><span class="pill">${escapeHtml(row.category)}</span></td><td>${escapeHtml(row.account || 'Cash / bank')}</td><td class="subtle">${row.time}</td><td><strong>${money(row.amount)}</strong></td><td><button class="icon-btn" data-delete-expense="${row.id}" aria-label="Delete expense">×</button></td></tr>`).join('') : '<tr><td colspan="6"><div class="empty">Nothing logged for this day yet.</div></td></tr>';
+    }
+
+    function refreshExpenseAccounts() {
+      const select = document.getElementById('expense-account');
+      if (!select) return;
+      const current = select.value;
+      const accounts = ['Cash / bank', ...state.debts.filter(item => item.type === 'Credit card' || item.type === 'Loan').map(item => item.name)];
+      select.innerHTML = [...new Set(accounts)].map(account => `<option>${escapeHtml(account)}</option>`).join('');
+      if (accounts.includes(current)) select.value = current;
+    }
+
+    function renderWeekly() {
+      const rows = weekExpenses();
+      const spent = total(rows);
+      const avg = Math.round(spent / 7);
+      const top = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(cat => [cat, categoryTotal(rows, cat)]))).sort((a,b) => b[1]-a[1])[0];
+      document.getElementById('weekly-stats').innerHTML = [renderStat('Spent this week', money(spent), `${rows.length} transactions`, '↘'), renderStat('Daily average', money(avg), 'across 7 days', '◷'), renderStat('Top category', top && top[1] ? top[0] : 'None yet', top && top[1] ? money(top[1]) : 'Add your first spend', '✦')].join('');
+      renderChart('weekly-chart');
+      const categories = Object.entries(state.budgets).map(([category]) => [category, categoryTotal(rows, category)]).filter(([,value]) => value > 0).sort((a,b) => b[1]-a[1]);
+      const max = Math.max(...categories.map(([,value]) => value), 1);
+      document.getElementById('weekly-categories').innerHTML = categories.length ? categories.map(([category,value]) => `<div class="budget-row"><div class="budget-label"><span>${category}</span><span>${money(value)}</span></div><div class="progress"><span style="width:${Math.round(value/max*100)}%"></span></div><div class="budget-foot"><span>${pct(value,spent)}% of weekly spend</span><span>${category === (top && top[0]) ? 'Most used' : ''}</span></div></div>`).join('') : '<div class="empty">Log a few spends to see your weekly mix.</div>';
+      const daysLogged = new Set(rows.map(row => row.date)).size;
+      document.getElementById('weekly-checkin').innerHTML = `<div class="metric-large">${daysLogged}/7</div><div class="metric-caption">days with money activity</div><div style="height:18px"></div><div class="progress"><span style="width:${Math.round(daysLogged/7*100)}%"></span></div><p class="subtle" style="margin:15px 0 0;font-size:11px">${daysLogged >= 5 ? 'Great visibility this week. Consistency makes the numbers useful.' : 'A little more logging will make next week’s picture sharper.'}</p>`;
+      document.getElementById('bills-list').innerHTML = ['Rent / home', 'Internet', 'Electricity'].map((bill, index) => `<div class="activity-item"><div class="activity-icon">⌁</div><div><div class="activity-title">${bill}</div><div class="activity-meta">${index === 0 ? 'Due 1 Dec' : index === 1 ? 'Due 5 Dec' : 'Due 8 Dec'}</div></div><div class="pill" style="color:${state.billsPaid || index > 0 ? 'var(--mint-3)' : '#d6804b'};background:${state.billsPaid || index > 0 ? '#eef8ef' : '#fff0ea'}">${state.billsPaid || index > 0 ? 'Paid' : 'Due soon'}</div></div>`).join('');
+    }
+
+    function renderMonthly() {
+      const rows = monthExpenses();
+      const spent = total(rows);
+      const saved = Math.max(0, state.income - spent);
+      const rate = pct(saved, state.income);
+      document.getElementById('monthly-stats').innerHTML = [renderStat('Income', money(state.income), 'take-home this month', '↑'), renderStat('Spent', money(spent), `${pct(spent,state.income)}% of income`, '↘'), renderStat('Available', money(saved), 'after logged spending', '◌'), renderStat('Save rate', `${rate}%`, rate >= 20 ? 'Healthy pace' : 'Below 20% target', '✦', rate < 20)].join('');
+      document.getElementById('monthly-saved').textContent = money(saved);
+      document.getElementById('monthly-left').textContent = money(saved);
+      document.getElementById('ring-percent').textContent = `${rate}%`;
+      document.getElementById('savings-ring').style.background = `conic-gradient(var(--mint-3) 0 ${Math.min(rate,100)}%, #ecf1ec ${Math.min(rate,100)}% 100%)`;
+      const budgetRows = Object.entries(state.budgets);
+      document.getElementById('monthly-budget').innerHTML = budgetRows.map(([category,budget], index) => { const actual = categoryTotal(rows,category); const ratio = pct(actual,budget); return `<div class="budget-row"><div class="budget-label"><span>${category}</span><span>${money(actual)} / ${money(budget)}</span></div><div class="progress ${ratio > 90 ? 'coral' : index === 1 ? 'yellow' : ''}"><span style="width:${ratio}%"></span></div></div>`; }).join('');
+      document.getElementById('monthly-table').innerHTML = budgetRows.map(([category,budget]) => { const actual = categoryTotal(rows,category); const remaining = budget - actual; const ratio = pct(actual,budget); return `<tr><td><strong>${category}</strong></td><td>${money(budget)}</td><td>${money(actual)}</td><td style="color:${remaining < 0 ? '#d6804b' : 'var(--mint-3)'}">${remaining < 0 ? '-' : ''}${money(Math.abs(remaining))}</td><td style="min-width:120px"><div class="progress ${ratio > 90 ? 'coral' : ''}"><span style="width:${ratio}%"></span></div></td></tr>`; }).join('');
+    }
+
+    function dueCopy(item) {
+      if (item.paid) return 'Paid';
+      const days = daysUntil(item.dueDate);
+      if (days < 0) return `Overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}`;
+      if (days === 0) return 'Due today';
+      return `Due in ${days} day${days === 1 ? '' : 's'}`;
+    }
+
+    function renderDebts() {
+      const commitments = [...state.debts].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const dueSoon = commitments.filter(item => !item.paid && daysUntil(item.dueDate) >= 0 && daysUntil(item.dueDate) <= 7);
+      const dueSoonTotal = total(dueSoon);
+      const outstanding = total(commitments.filter(item => item.type !== 'Bill / subscription').map(item => ({ amount: item.balance })));
+      document.getElementById('debt-stats').innerHTML = [
+        renderStat('Due next 7 days', money(dueSoonTotal), dueSoon.length ? `${dueSoon.length} payment${dueSoon.length === 1 ? '' : 's'} coming up` : 'Nothing due this week', '⌁', dueSoonTotal > 0),
+        renderStat('Outstanding debt', money(outstanding), 'cards + loans', '↘'),
+        renderStat('Tracked commitments', String(commitments.length), `${commitments.filter(item => !item.paid).length} still active`, '◷')
+      ].join('');
+      const dueList = commitments.filter(item => !item.paid && daysUntil(item.dueDate) <= 14).slice(0, 5);
+      document.getElementById('due-list').innerHTML = dueList.length ? dueList.map(item => `<div class="activity-item"><div class="activity-icon">${item.type === 'Credit card' ? '▣' : item.type === 'Loan' ? '↘' : '⌁'}</div><div><div class="activity-title">${escapeHtml(item.name)}</div><div class="activity-meta">${commitmentLabel(item.type)} · ${dueCopy(item)} · ${readableDate(item.dueDate)}</div></div><div class="activity-amount">${money(item.amount)}</div></div>`).join('') : '<div class="empty">Nothing due in the next two weeks.</div>';
+      document.getElementById('debt-table').innerHTML = commitments.length ? commitments.map(item => `<tr><td><strong>${escapeHtml(item.name)}</strong>${item.last4 ? `<div class="subtle">•••• ${escapeHtml(item.last4)}</div>` : ''}</td><td><span class="pill">${escapeHtml(commitmentLabel(item.type))}</span></td><td>${readableDate(item.dueDate)}<div class="subtle">${dueCopy(item)}</div></td><td><strong>${money(item.amount)}</strong></td><td>${item.balance ? money(item.balance) : '—'}</td><td><button class="btn small ${item.paid ? 'mint' : ''}" data-toggle-debt="${item.id}">${item.paid ? 'Paid' : 'Mark paid'}</button></td><td><button class="icon-btn" data-delete-debt="${item.id}" aria-label="Delete commitment">×</button></td></tr>`).join('') : '<tr><td colspan="7"><div class="empty">No commitments yet. Add your first card, loan, or bill above.</div></td></tr>';
+      document.getElementById('overview-due-list').innerHTML = dueSoon.length ? dueSoon.slice(0, 3).map(item => `<div class="activity-item"><div class="activity-icon">${item.type === 'Credit card' ? '▣' : item.type === 'Loan' ? '↘' : '⌁'}</div><div><div class="activity-title">${escapeHtml(item.name)}</div><div class="activity-meta">${dueCopy(item)}</div></div><div class="activity-amount">${money(item.amount)}</div></div>`).join('') : '<div class="empty">No payments due in the next 7 days.</div>';
+      document.getElementById('overview-debt-summary').innerHTML = `<div class="metric-large">${money(outstanding)}</div><div class="metric-caption">outstanding across cards and loans</div><div style="height:18px"></div><div class="budget-label"><span>Next 7 days</span><span>${money(dueSoonTotal)}</span></div><div class="progress ${dueSoonTotal ? 'yellow' : ''}"><span style="width:${dueSoonTotal ? Math.min(100, Math.round(dueSoonTotal / Math.max(state.income * .1, 1) * 100)) : 0}%"></span></div><div class="budget-foot"><span>${dueSoon.length ? `${dueSoon.length} due soon` : 'Clear for now'}</span><span>${commitments.length} tracked</span></div>`;
+    }
+
+    function renderInsights() {
+      const month = monthExpenses();
+      const spent = total(month);
+      const saved = Math.max(0, state.income - spent);
+      const categoryRows = Object.entries(state.budgets).map(([category]) => [category, categoryTotal(month,category)]).sort((a,b) => b[1]-a[1]);
+      const top = categoryRows[0] || ['your categories', 0];
+      const food = categoryTotal(month, 'Food & dining');
+      const foodBudget = state.budgets['Food & dining'];
+      const goal = [...state.goals].sort((a,b) => pct(b.saved,b.target)-pct(a.saved,a.target))[0];
+      const cards = [
+        { cls:'green', icon:'↘', title: top[1] ? `${top[0]} is your biggest lane` : 'Start with one small log', text: top[1] ? `${money(top[1])} has gone here this month. Knowing your biggest lane makes the next decision easier.` : 'Add an expense and your planner will start finding useful patterns.' },
+        { cls: food > foodBudget ? 'coral' : 'yellow', icon: food > foodBudget ? '!' : '◌', title: food > foodBudget ? 'Food is over its plan' : 'Food is within its plan', text: food > foodBudget ? `You are ${money(food - foodBudget)} over the Food & dining budget. A lighter week could bring it back.` : `${money(Math.max(0, foodBudget-food))} remains in your Food & dining budget.` },
+        { cls:'green', icon:'✦', title: `${pct(saved,state.income)}% is available to direct`, text: goal ? `${money(goal.saved)} is already moving toward ${escapeHtml(goal.name)}. Keep the next contribution small and automatic.` : 'Create a savings goal so available money has somewhere specific to go.' }
+      ];
+      document.getElementById('insights-grid').innerHTML = cards.map(card => `<div class="insight ${card.cls}"><div class="insight-icon">${card.icon}</div><h3>${card.title}</h3><p>${card.text}</p></div>`).join('');
+      document.getElementById('insight-glance').innerHTML = `<div class="budget-row"><div class="budget-label"><span>Income</span><span>${money(state.income)}</span></div><div class="progress"><span style="width:100%"></span></div></div><div class="budget-row"><div class="budget-label"><span>Logged spending</span><span>${money(spent)}</span></div><div class="progress coral"><span style="width:${pct(spent,state.income)}%"></span></div></div><div class="budget-row"><div class="budget-label"><span>Available / saved</span><span>${money(saved)}</span></div><div class="progress yellow"><span style="width:${pct(saved,state.income)}%"></span></div></div>`;
+      const daysLogged = new Set(month.map(row => row.date)).size;
+      document.getElementById('rhythm-card').innerHTML = `<div class="metric-large">${daysLogged}</div><div class="metric-caption">days logged this month</div><div style="height:16px"></div><p class="subtle" style="font-size:11px">${daysLogged >= 15 ? 'You have enough data for a useful monthly picture.' : 'Keep logging for a couple more weeks and the patterns will get sharper.'}</p><div class="budget-foot"><span>Planner rhythm</span><span>${daysLogged >= 15 ? 'Strong' : 'Building'}</span></div><div class="progress" style="margin-top:7px"><span style="width:${Math.min(100,Math.round(daysLogged/20*100))}%"></span></div>`;
+    }
+
+    document.addEventListener('click', event => {
+      const viewBtn = event.target.closest('[data-view]');
+      if (viewBtn) setView(viewBtn.dataset.view);
+      const deleteBtn = event.target.closest('[data-delete-expense]');
+      if (deleteBtn) {
+        state.expenses = state.expenses.filter(row => String(row.id) !== String(deleteBtn.dataset.deleteExpense));
+        save(); renderAll(); renderDaily(); showToast('Expense removed');
+      }
+      const deleteDebt = event.target.closest('[data-delete-debt]');
+      if (deleteDebt) {
+        state.debts = state.debts.filter(row => String(row.id) !== String(deleteDebt.dataset.deleteDebt));
+        save(); renderAll(); renderDebts(); showToast('Commitment removed');
+      }
+      const toggleDebt = event.target.closest('[data-toggle-debt]');
+      if (toggleDebt) {
+        const item = state.debts.find(row => String(row.id) === String(toggleDebt.dataset.toggleDebt));
+        if (item) item.paid = !item.paid;
+        save(); renderAll(); renderDebts(); showToast(item?.paid ? 'Payment marked as paid' : 'Payment moved back to due');
+      }
+    });
+    document.getElementById('expense-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const amount = number(document.getElementById('expense-amount').value);
+      const note = document.getElementById('expense-note').value.trim();
+      if (!amount || !note) return;
+      state.expenses.push({ id: Date.now(), date: document.getElementById('expense-date').value || selectedDay, note, category: document.getElementById('expense-category').value, account: document.getElementById('expense-account').value, amount, time: new Intl.DateTimeFormat('en-GB', { hour:'2-digit', minute:'2-digit', hour12:false }).format(new Date()) });
+      save(); event.target.reset(); document.getElementById('expense-date').value = selectedDay; renderAll(); renderDaily(); showToast('Expense added to your plan');
+    });
+    document.getElementById('goal-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const name = document.getElementById('goal-name').value.trim();
+      const target = number(document.getElementById('goal-target').value);
+      if (!name || !target) return;
+      state.goals.push({ id: Date.now(), name, target, saved: number(document.getElementById('goal-saved').value), date: document.getElementById('goal-date').value });
+      save(); event.target.reset(); document.getElementById('goal-date').value = dayOffset(90); renderAll(); renderGoals(); showToast('Savings goal created');
+    });
+    document.getElementById('debt-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const name = document.getElementById('debt-name').value.trim();
+      const amount = number(document.getElementById('debt-amount').value);
+      const dueDate = document.getElementById('debt-date').value;
+      if (!name || !amount || !dueDate) return;
+      state.debts.push({
+        id: Date.now(),
+        type: document.getElementById('debt-type').value,
+        name,
+        amount,
+        dueDate,
+        balance: number(document.getElementById('debt-balance').value),
+        last4: document.getElementById('debt-last4').value.trim(),
+        frequency: document.getElementById('debt-frequency').value,
+        rate: document.getElementById('debt-rate').value,
+        paid: false
+      });
+      save(); event.target.reset(); document.getElementById('debt-date').value = dayOffset(30); renderAll(); renderDebts(); showToast('Commitment added to your due list');
+    });
+    document.getElementById('daily-date').addEventListener('change', event => { selectedDay = event.target.value || iso(today); renderDaily(); });
+    document.getElementById('split-income').addEventListener('input', event => { state.income = number(event.target.value); save(); updateSplit(); renderOverview(); renderMonthly(); renderInsights(); renderDebts(); });
+    document.getElementById('quick-add-btn').addEventListener('click', () => { setView('daily'); setTimeout(() => document.getElementById('expense-amount').focus(), 150); });
+    document.getElementById('jump-debt-form').addEventListener('click', () => { document.getElementById('debt-name').focus(); });
+    document.getElementById('export-btn').addEventListener('click', () => {
+      const payload = JSON.stringify(state, null, 2);
+      const blob = new Blob([payload], { type:'application/json' });
+      const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `money-planner-${iso(today)}.json`; anchor.click(); URL.revokeObjectURL(url); showToast('Your planner data is ready to download');
+    });
+    document.getElementById('share-btn').addEventListener('click', async () => {
+      const shareData = { title: 'Money Planner', text: 'My private Money Planner', url: window.location.href };
+      try {
+        if (navigator.share) await navigator.share(shareData);
+        else if (navigator.clipboard) { await navigator.clipboard.writeText(window.location.href); showToast('Shareable link copied'); }
+        else showToast('Copy this page URL to share it');
+      } catch (error) {
+        if (error?.name !== 'AbortError') showToast('Copy this page URL to share it');
+      }
+    });
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); deferredInstallPrompt = event; document.getElementById('install-btn').style.display = ''; });
+    document.getElementById('install-btn').addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        document.getElementById('install-btn').style.display = 'none';
+      } else showToast('Open your browser menu and choose “Add to Home screen”');
+    });
+    document.getElementById('mark-bill-btn').addEventListener('click', () => { state.billsPaid = !state.billsPaid; save(); renderWeekly(); showToast(state.billsPaid ? 'Bills marked as paid' : 'Bills moved back to due'); });
+    document.getElementById('refresh-insights').addEventListener('click', () => { renderInsights(); showToast('Insights refreshed from your latest numbers'); });
+
+    function renderAll() { renderOverview(); renderDaily(); renderWeekly(); renderMonthly(); renderGoals(); renderDebts(); renderInsights(); }
+    document.querySelector('.eyebrow').textContent = new Intl.DateTimeFormat('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(today);
+    document.getElementById('daily-date').value = selectedDay;
+    document.getElementById('expense-date').value = selectedDay;
+    document.getElementById('goal-date').value = dayOffset(90);
+    document.getElementById('debt-date').value = dayOffset(30);
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) navigator.serviceWorker.register('./sw.js?v=2').catch(() => {});
+    renderAll();
+  </script>
+</body>
+</html>
