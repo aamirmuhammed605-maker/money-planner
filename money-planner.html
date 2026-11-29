@@ -357,7 +357,7 @@
                 <input class="statement-file" id="statement-file" type="file" accept=".csv,.tsv,.txt,.json,.pdf,text/csv,text/tab-separated-values,application/json,application/pdf" />
                 <label>Paste statement text <span style="font-weight:500">(optional)</span><textarea id="statement-text" placeholder="Date,Description,Debit,Credit,Balance\n01/11/2026,Salary,,50000,50000\n02/11/2026,Groceries,1800,,48200"></textarea></label>
                 <div class="form-hint"><span id="statement-file-name">CSV / TSV / JSON / PDF supported</span><span>Parsed locally</span></div>
-                <div class="form-actions"><button class="btn" type="button" id="analyze-statement-btn">Preview rows</button><button class="btn primary" type="submit" id="import-statement-submit" disabled>Import preview</button></div>
+                <div class="form-actions"><button class="btn primary" type="button" id="analyze-statement-btn">Import pasted statement</button><button class="btn" type="submit" id="import-statement-submit" style="display:none" disabled>Import rows</button></div>
               </form>
             </div>
             <div class="card">
@@ -958,20 +958,25 @@
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
         document.getElementById('statement-text').value = isPdf ? await extractPdfStatementText(file) : await file.text();
         const rows = analyzeStatementText();
-        if (isPdf && rows.length) {
+        if (rows.length) {
           const imported = importStatementRows(rows);
           setView('overview');
-          showToast(imported ? imported + ' PDF transactions imported and categorized' : 'Those PDF rows are already in your planner');
+          showToast(imported ? imported + (isPdf ? ' PDF' : '') + ' transactions imported and categorized' : 'Those rows are already in your planner');
         }
-        if (isPdf) return;
       } catch (error) {
         document.getElementById('statement-text').value = '';
         statementPreviewRows = [];
         renderStatementPreview();
-        showToast('Could not read that PDF. Try copying its table into the text box.');
+        showToast('Could not read that file. Try copying its table into the text box.');
       }
     });
-    document.getElementById('analyze-statement-btn').addEventListener('click', analyzeStatementText);
+    document.getElementById('analyze-statement-btn').addEventListener('click', () => {
+      const rows = analyzeStatementText();
+      if (!rows.length) return;
+      const imported = importStatementRows(rows);
+      setView('overview');
+      showToast(imported ? imported + ' pasted transactions imported and categorized' : 'Those rows are already in your planner');
+    });
     document.getElementById('statement-form').addEventListener('submit', event => {
       event.preventDefault();
       if (!statementPreviewRows.length) return;
@@ -1022,7 +1027,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      navigator.serviceWorker.register('./sw.js?v=7').catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=8').catch(() => {});
     }
     renderAll();
   </script>
