@@ -1,4 +1,4 @@
-const CACHE_NAME = 'money-planner-v16';
+const CACHE_NAME = 'money-planner-v17';
 const APP_SHELL = [
   './money-planner.html',
   './manifest.webmanifest',
