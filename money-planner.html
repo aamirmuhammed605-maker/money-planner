@@ -271,6 +271,11 @@
     .statement-document-name { font-weight: 850; overflow-wrap: anywhere; }
     .statement-document-meta { color: var(--muted); font-size: 11px; margin-top: 4px; }
     .statement-document-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .import-accuracy-card { margin-bottom: 18px; border-color: #cfe7d5; background: linear-gradient(115deg,#eef8ef,#ffffff); }
+    .import-report-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+    .import-report-item { padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.72); }
+    .import-report-item strong { display: block; font-size: 14px; }
+    .import-report-item span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
     .statement-source { margin-top: 18px; }
     .statement-source-frame { display: none; width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 12px; background: #f7faf6; }
     .statement-source-text { max-height: 420px; overflow: auto; margin: 0; padding: 15px; white-space: pre-wrap; word-break: break-word; border: 1px solid var(--line); border-radius: 12px; background: #f7faf6; color: var(--ink); font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -359,6 +364,7 @@
       .quick-actions { grid-template-columns: 1fr; }
       .calendar-grid { gap: 4px; }
       .calendar-day { padding: 9px 4px; }
+      .import-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .internal-data-view, #view-transactions, .nav-btn[data-view="transactions"], .btn[data-view="transactions"] { display: none !important; }
     .statement-source-text, .statement-source-frame { display: none !important; }
@@ -450,10 +456,11 @@
           <div class="quick-actions"><button class="quick-action" data-view="weekly" type="button"><strong>Review this week</strong><span>Calendar, categories and imported activity</span></button><button class="quick-action" data-view="monthly" type="button"><strong>Open monthly budget</strong><span>Six months of actual statement data</span></button><button class="quick-action" data-view="insights" type="button"><strong>Ask your money</strong><span>Get answers from your own transactions</span></button></div>
         </section>
 
-        <section class="view" id="view-overview">
+      <section class="view" id="view-overview">
           <div class="page-head"><div><div class="eyebrow">Saturday, 29 November 2026</div><h1>Your money, in one place.</h1><p class="subtle">A clear view of what came in, what went out, and what you are building next.</p></div><div class="page-head-actions"><button class="btn mint" data-view="statement">Upload statement</button></div></div>
           <div class="stat-grid" id="overview-stats"></div>
           <div class="card" style="margin-bottom:18px;background:linear-gradient(115deg,#eef8ef,#ffffff);border-color:#cfe7d5"><div class="card-head" style="margin-bottom:0"><div><div class="eyebrow">New</div><h2>Import your bank statement</h2><p class="subtle">Add salary, spending, categories, remaining money, and balance from one file.</p></div><button class="btn primary" data-view="statement">Open bank statement</button></div></div>
+          <div class="card import-accuracy-card" id="import-accuracy-report" hidden></div>
           <div class="card" id="overview-statement-summary" style="margin-bottom:18px"></div>
           <div class="grid-2">
             <div class="card"><div class="card-head"><div><h2>This month by category</h2><p class="subtle">All imported and logged spending in the current month.</p></div><button class="btn small" data-view="monthly">View six months</button></div><div id="overview-month-categories"></div></div>
@@ -626,7 +633,7 @@
       'Personal': 0,
       'Other': 0
     };
-    const financeCategories = ['Food & Dining', 'Groceries', 'Shopping', 'Travel & Transport', 'Entertainment', 'Subscriptions', 'Digital Services', 'Education', 'Bills & Utilities', 'Healthcare', 'Personal', 'Friends & Family', 'Transfers', 'Cash Withdrawals', 'Income', 'Refunds & Cashback', 'Other'];
+    const financeCategories = ['Food & Dining', 'Groceries', 'Shopping', 'Travel & Transport', 'Entertainment', 'Subscriptions', 'Digital Services', 'Education', 'Bills & Utilities', 'Healthcare', 'Personal', 'Friends & Family', 'Transfers', 'Cash Withdrawals', 'Income', 'Refunds & Cashback', 'Other', 'Unidentified'];
     const seed = {
       income: 0,
       budgets: { ...defaultBudgets },
@@ -665,8 +672,9 @@
     if (typeof state.billsPaid !== 'boolean') state.billsPaid = false;
     let toastTimer;
     let statementPreviewRows = [];
-    let statementPreviewMeta = { sourceTotals: {}, duplicates: 0, review: 0, failedPages: [] };
-    let lastStatementImport = { imported: 0, duplicates: 0, total: 0 };
+    let statementPreviewMeta = { sourceTotals: {}, duplicates: 0, review: 0, failedPages: [], pageCount: 0, unreadable: 0 };
+    let statementParseMeta = { detected: 0, unreadable: 0, format: 'unknown' };
+    let lastStatementImport = { imported: 0, duplicates: 0, total: 0, pages: 0, detected: 0, small: 0, incoming: 0, outgoing: 0, transfers: 0, refunds: 0, unreadable: 0, categories: 0, sourceTotals: {} };
     let statementDraftDocument = null;
     let statementReplacementId = null;
     let statementSourceUrl = '';
@@ -678,6 +686,20 @@
     let selectedWeekEnd = iso(today);
 
     const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const sourceFingerprintForFile = async file => {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (window.crypto?.subtle) {
+          const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', bytes));
+          return [...digest].map(value => value.toString(16).padStart(2, '0')).join('');
+        }
+        let hash = 2166136261;
+        bytes.forEach(value => { hash ^= value; hash = Math.imul(hash, 16777619); });
+        return 'fnv-' + (hash >>> 0).toString(16);
+      } catch (error) {
+        return String(file?.name || 'file') + '|' + String(file?.size || 0) + '|' + String(file?.lastModified || 0);
+      }
+    };
     const applyTheme = () => document.body.classList.toggle('night', state.settings.theme === 'night');
     const statementDocumentFor = id => state.statementDocuments.find(document => String(document.id) === String(id));
     const statementCategoryOptions = () => categoryOptions();
@@ -703,7 +725,18 @@
       if (!db) return;
       try { db.transaction('statements', 'readwrite').objectStore('statements').delete(id); } catch (error) {}
     };
-    const statementFingerprintFor = row => row.upiId ? 'upi:' + String(row.upiId).replace(/[^a-z0-9]/gi, '').toLowerCase() : row.fingerprint || [row.date || '', row.type || 'expense', number(row.amount), String(row.note || '').toLowerCase(), row.balance == null ? '' : number(row.balance)].join('|');
+    const statementReferenceFor = row => String(row.upiId || row.referenceId || row.transactionId || row.utr || row.reference || row.ref || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const statementFingerprintFor = row => {
+      const reference = statementReferenceFor(row);
+      if (reference) return 'ref:' + reference;
+      const normalizeIdentityText = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const account = normalizeIdentityText(row.account || 'statement');
+      const description = normalizeIdentityText(row.note || row.description || 'unidentified');
+      const balance = row.balance == null ? '' : number(row.balance);
+      const time = String(row.time || '').trim().toLowerCase();
+      const order = Number.isFinite(Number(row.order)) ? Number(row.order) : '';
+      return ['bank', account, row.date || '', time, row.type || 'expense', number(row.amount), description, balance, order].join('|');
+    };
     const migrateStatementStorage = () => {
       let changed = false;
       const legacyId = 'legacy-imported-statement';
@@ -711,7 +744,8 @@
       if (oldImportedExpenses.length) {
         const existing = new Set(state.statementTransactions.map(statementFingerprintFor));
         oldImportedExpenses.forEach((row, index) => {
-          const converted = { ...row, id: row.id || `statement-legacy-${Date.now()}-${index}`, fingerprint: statementFingerprintFor(row), type: row.type || 'expense', kind: row.kind || (row.type === 'income' ? 'income' : 'expense'), merchant: row.merchant || String(row.note || 'Unidentified').slice(0, 38), balance: row.balance == null ? null : row.balance, statementId: row.statementId || legacyId, account: row.account || 'Bank statement', time: row.time || '00:00' };
+          const base = { ...row, id: row.id || `statement-legacy-${Date.now()}-${index}`, type: row.type || 'expense', kind: row.kind || (row.type === 'income' ? 'income' : 'expense'), merchant: row.merchant || String(row.note || 'Unidentified').slice(0, 38), balance: row.balance == null ? null : row.balance, statementId: row.statementId || legacyId, account: row.account || 'Bank statement', time: row.time || '00:00', order: row.order == null ? index : row.order };
+          const converted = { ...base, fingerprint: statementFingerprintFor(base) };
           if (!existing.has(converted.fingerprint)) {
             state.statementTransactions.push(converted);
             existing.add(converted.fingerprint);
@@ -725,6 +759,12 @@
         state.statementTransactions = state.statementTransactions.map(row => row.statementId ? row : { ...row, statementId: legacyId });
         changed = true;
       }
+      state.statementTransactions = state.statementTransactions.map((row, index) => {
+        const normalized = { ...row, type: row.type || 'expense', kind: row.kind || (row.type === 'income' ? 'income' : 'expense'), account: row.account || 'Bank statement', time: row.time || '00:00', order: row.order == null ? index : row.order };
+        const fingerprint = statementFingerprintFor(normalized);
+        if (row.fingerprint !== fingerprint || row.type !== normalized.type || row.kind !== normalized.kind || row.account !== normalized.account || row.time !== normalized.time || row.order !== normalized.order) { changed = true; return { ...normalized, fingerprint }; }
+        return row;
+      });
       const statementIds = [...new Set(state.statementTransactions.map(row => row.statementId).filter(Boolean))];
       statementIds.forEach(statementId => {
         if (statementDocumentFor(statementId)) return;
@@ -765,6 +805,7 @@
     const merchantForRow = row => {
       const raw = row.merchant || String(row.note || '').replace(/\b(?:upi|paid|payment|sent|transfer(?:red)?|to|from|via|ref(?:erence)?|txn|id)\b/gi, ' ').replace(/[0-9]{6,}/g, ' ').replace(/[^a-zA-Z0-9&.' -]/g, ' ').replace(/\s+/g, ' ').trim();
       const clean = raw.split(/\s{2,}/)[0].trim() || 'Unidentified';
+      if (/^(?:google pay|gpay|bank|statement)?\s*transaction$/i.test(clean)) return 'Unidentified';
       return canonicalMerchantName(clean.length > 38 ? clean.slice(0, 38).trim() : clean);
     };
     const allTransactions = () => state.statementTransactions.map(row => ({ ...row, source: 'statement', kind: transactionKind(row), merchant: merchantForRow(row) })).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
@@ -882,6 +923,21 @@
       if (!target) return;
       const rows = monthExpenses();
       renderCategorySummary(target.id, rows, 'No spending imported for this month yet.');
+    }
+
+    function renderImportAccuracyReport() {
+      const card = document.getElementById('import-accuracy-report');
+      if (!card) return;
+      if (!lastStatementImport.total) { card.hidden = true; card.innerHTML = ''; return; }
+      const report = lastStatementImport;
+      const source = report.sourceTotals || {};
+      const checks = [];
+      if (source.sent != null) checks.push('Official outgoing check: ' + money(report.outgoing) + ' vs ' + money(source.sent) + (Math.abs(report.outgoing - source.sent) < 1 ? ' matched.' : ' discrepancy reported honestly.'));
+      if (source.received != null) checks.push('Official incoming check: ' + money(report.incoming) + ' vs ' + money(source.received) + (Math.abs(report.incoming - source.received) < 1 ? ' matched.' : ' discrepancy reported honestly.'));
+      card.hidden = false;
+      card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Latest import accuracy</div><h2>Statement analysed automatically</h2><p class="subtle">This report is based on the same saved rows used by Overview, Analytics, Monthly, and Money Coach.</p></div><span class="pill">Local only</span></div><div class="import-report-grid">' + [
+        [report.pages, 'pages processed'], [report.detected, 'transactions detected'], [report.imported, 'successfully imported'], [report.small, 'small payments included'], [money(report.incoming), 'incoming total'], [money(report.outgoing), 'outgoing total'], [money(report.transfers), 'transfers excluded'], [money(report.refunds), 'refunds / cashback'], [report.duplicates, 'duplicates skipped'], [report.unreadable, 'unreadable rows']
+      ].map(([value, label]) => '<div class="import-report-item"><strong>' + escapeHtml(value) + '</strong><span>' + escapeHtml(label) + '</span></div>').join('') + '</div><p class="subtle" style="margin:14px 0 0;font-size:11px">' + report.categories + ' categories identified. ' + (checks.length ? checks.join(' ') : 'No official total was available in the uploaded statement for comparison.') + '</p>';
     }
 
     const merchantGroups = (rows, search = '') => {
@@ -1024,6 +1080,7 @@
     }
 
     function renderOverview() {
+      renderImportAccuracyReport();
       const month = monthExpenses();
       const spent = total(month);
       const income = planningIncome();
@@ -1073,10 +1130,10 @@
         overviewStatementCard.innerHTML = '';
       } else {
         const statementSummary = statementTotals(statementRows);
-        const statementCategories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(statementRows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+         const statementCategories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(statementRows.filter(row => isSpendingTransaction(row) && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
         const categoryRows = statementCategories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(statementSummary.spent, 1) * 100) + '%"></span></div></div>').join('');
         overviewStatementCard.style.display = '';
-        overviewStatementCard.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Your statement, categorized</h2><p class="subtle">Salary, spending, and balance from your uploaded file.</p></div><button class="btn small" data-view="statement">View statement</button></div><div class="summary-strip">' + renderStat('Received', money(statementSummary.received), statementSummary.salary ? money(statementSummary.salary) + ' salary detected' : 'credits detected', '↑') + renderStat('Spent', money(statementSummary.spent), statementRows.filter(row => row.type === 'expense').length + ' categorized transactions', '↘') + renderStat('Left', money(statementSummary.left), 'received minus spending', '◌') + renderStat('Balance', statementSummary.latestBalance === null ? '—' : money(statementSummary.latestBalance), 'latest reported balance', '₹') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div>';
+         overviewStatementCard.innerHTML = '<div class="card-head"><div><div class="eyebrow">Imported statement</div><h2>Your statement, categorized</h2><p class="subtle">Salary, spending, and balance from your uploaded file.</p></div><button class="btn small" data-view="statement">View statement</button></div><div class="summary-strip">' + renderStat('Received', money(statementSummary.received), statementSummary.salary ? money(statementSummary.salary) + ' salary detected' : 'credits detected', '↑') + renderStat('Spent', money(statementSummary.spent), statementRows.filter(isSpendingTransaction).length + ' categorized payments', '↘') + renderStat('Left', money(statementSummary.left), 'received plus refunds minus spending', '◌') + renderStat('Balance', statementSummary.latestBalance === null ? '—' : money(statementSummary.latestBalance), 'latest reported balance', '₹') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div>';
       }
       renderOverviewStatementSummary();
       renderGoals('overview-goals', 3);
@@ -1093,12 +1150,12 @@
         return;
       }
       const summary = statementTotals(rows);
-      const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+       const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => isSpendingTransaction(row) && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
       const displayCategories = displayCategoryGroups(rows);
       const categoryRows = displayCategories.map(group => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(group.category) + '</span><span>' + money(group.total) + '</span></div><div class="progress"><span style="width:' + Math.round(group.total / Math.max(summary.spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(group.total, summary.spent) + '% of spending</span><span>' + group.count + ' payments</span></div></div>').join('');
       const visibleRows = rows.slice(0, 80).map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(category => '<option value="' + escapeHtml(category) + '"' + (category === row.category ? ' selected' : '') + '>' + escapeHtml(category) + '</option>').join('') + '</select></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td><button class="icon-btn" data-delete-statement-row="' + escapeHtml(row.id) + '" aria-label="Delete imported row">&times;</button></td></tr>').join('');
       card.style.display = '';
-      card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Current month</div><h2>' + escapeHtml(monthLabel(currentMonthKey())) + ' statement</h2><p class="subtle">Salary, spending, balance, and categories from this month. Change categories here and the planner updates immediately.</p></div><button class="btn small" data-view="statement">Manage statements</button></div><div class="stat-grid">' + renderStat('Received', money(summary.received), summary.salary ? money(summary.salary) + ' salary detected' : 'credits detected', '+') + renderStat('Spent', money(summary.spent), rows.filter(row => row.type === 'expense').length + ' categorized transactions', '-') + renderStat('Left', money(summary.left), 'received minus spending', '=') + renderStat('Balance', summary.latestBalance === null ? '--' : money(summary.latestBalance), summary.latestBalance === null ? 'no balance column found' : 'latest reported balance', 'Rs') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div><div class="statement-overview-table"><div class="card-head"><div><div class="eyebrow">Categorize transactions</div><p class="subtle">Choose a category for each imported row.</p></div><span class="pill">' + Math.min(rows.length, 80) + (rows.length > 80 ? ' of ' + rows.length : '') + ' rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody>' + visibleRows + '</tbody></table></div></div>' + (rows.length > 80 ? '<p class="subtle" style="margin:12px 0 0;font-size:11px">Showing the first 80 rows here. Use Manage statements for every imported row.</p>' : '');
+         card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Current month</div><h2>' + escapeHtml(monthLabel(currentMonthKey())) + ' statement</h2><p class="subtle">Salary, spending, balance, and categories from this month. Categories are identified automatically.</p></div><button class="btn small" data-view="statement">Manage statements</button></div><div class="stat-grid">' + renderStat('Received', money(summary.received), summary.salary ? money(summary.salary) + ' salary detected' : 'credits detected', '+') + renderStat('Spent', money(summary.spent), rows.filter(isSpendingTransaction).length + ' categorized payments', '-') + renderStat('Left', money(summary.left), 'received plus refunds minus spending', '=') + renderStat('Balance', summary.latestBalance === null ? '--' : money(summary.latestBalance), summary.latestBalance === null ? 'no balance column found' : 'latest reported balance', 'Rs') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div><div class="statement-overview-table"><div class="card-head"><div><div class="eyebrow">Categorize transactions</div><p class="subtle">Categories are assigned automatically; uncertain payments go to Unidentified.</p></div><span class="pill">' + Math.min(rows.length, 80) + (rows.length > 80 ? ' of ' + rows.length : '') + ' rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody>' + visibleRows + '</tbody></table></div></div>' + (rows.length > 80 ? '<p class="subtle" style="margin:12px 0 0;font-size:11px">Showing the first 80 rows here. Use Manage statements for every imported row.</p>' : '');
     }
 
     function renderChart(id, dates = Array.from({ length: 7 }, (_, index) => dateOffsetFrom(iso(today), index - 6))) {
@@ -1480,7 +1537,7 @@
     }
 
     const normalizeHeader = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-    const parseAmountValue = raw => {
+    const parseAmountValueLegacy = raw => {
       if (raw === undefined || raw === null || String(raw).trim() === '') return null;
       const text = String(raw).trim();
       const negative = /^\s*(dr|-|\()/i.test(text) || /dr\s*$/i.test(text);
@@ -1489,12 +1546,29 @@
       if (!Number.isFinite(value)) return null;
       return negative ? -Math.abs(value) : value;
     };
+    const parseAmountValue = raw => {
+      if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+      const text = String(raw).trim();
+      const negative = /^\s*(?:dr\b|-|\()/i.test(text) || /dr\s*$/i.test(text);
+      const numeric = text.replace(/\u20b9/g, '').replace(/\b(?:rs\.?|inr)\b/gi, '').replace(/[^0-9,.-]/g, '');
+      if (!numeric || !/\d/.test(numeric)) return null;
+      const sign = numeric.includes('-') ? -1 : 1;
+      const unsigned = numeric.replace(/[+-]/g, '');
+      const parts = unsigned.split('.');
+      const integerPart = (parts.shift() || '').replace(/,/g, '');
+      const decimalPart = parts.join('').slice(0, 2);
+      const value = Number(integerPart + (decimalPart ? '.' + decimalPart : '')) * sign;
+      if (!Number.isFinite(value)) return null;
+      return negative ? -Math.abs(value) : value;
+    };
     const parseStatementDate = raw => {
       const text = String(raw || '').trim();
       if (!text) return '';
       if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(text)) {
         const parts = text.split('-').map(Number);
-        return parts[0] + '-' + String(parts[1]).padStart(2, '0') + '-' + String(parts[2]).padStart(2, '0');
+        const normalized = parts[0] + '-' + String(parts[1]).padStart(2, '0') + '-' + String(parts[2]).padStart(2, '0');
+        const parsed = new Date(normalized + 'T12:00:00');
+        return parsed.getFullYear() === parts[0] && parsed.getMonth() + 1 === parts[1] && parsed.getDate() === parts[2] ? normalized : '';
       }
       const parts = text.split(/[\/.\-]/).map(part => part.trim()).filter(Boolean);
       if (parts.length === 3 && parts.every(part => /^\d+$/.test(part))) {
@@ -1506,6 +1580,8 @@
         else year += year < 70 ? 2000 : 1900;
         if (month > 12 && day <= 12) [day, month] = [month, day];
         const result = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const checkedDate = new Date(result + 'T12:00:00');
+        if (checkedDate.getFullYear() !== year || checkedDate.getMonth() + 1 !== month || checkedDate.getDate() !== day) return '';
         return Number.isNaN(new Date(result + 'T12:00:00').getTime()) ? '' : result;
       }
       const parsed = new Date(text);
@@ -1551,7 +1627,7 @@
       for (const [category, pattern] of rules) if (pattern.test(text)) return category;
       // A transfer to a person whose name is not a known shop is most useful in Friends.
       if (/\b(?:paid|sent|transfer(?:red)?|gave)\s+(?:to|for)\b/.test(text) && !/\b(?:merchant|shop|store|mart|restaurant|cafe|company|ltd|limited|services?)\b/.test(text)) return 'Friends';
-      return 'Other';
+      return 'Unidentified';
     };
     const classificationConfidenceFor = (note, type, category) => {
       const text = String(note || '').toLowerCase();
@@ -1559,7 +1635,7 @@
       if (state.categoryRules?.[categoryRuleKey(note)]) return 0.99;
       if (['refund', 'cashback', 'cash withdrawal', 'transfer'].includes(kind)) return 0.99;
       if (type === 'income') return /salary|payroll|wage|stipend|employer|remuneration|monthly pay|pay credit/.test(text) ? 0.98 : 0.78;
-      if (category === 'Other') return 0.35;
+      if (category === 'Other' || category === 'Unidentified') return 0.35;
       if (/zomato|swiggy|amazon|flipkart|uber|ola|rapido|google play|adobe|netflix|spotify|myntra|blinkit|zepto|bigbasket|father|mother|friend|family|college|book|movie|shoe|grocery|restaurant|pharmacy|electricity|recharge/.test(text)) return 0.95;
       return 0.72;
     };
@@ -1605,13 +1681,22 @@
     };
     const statementRowFromRaw = (raw, index) => {
       const keys = Object.keys(raw || {});
-      const keyFor = patterns => keys.find(key => patterns.some(pattern => normalizeHeader(key).includes(pattern)));
+      const keyFor = patterns => {
+        for (const pattern of patterns) {
+          const key = keys.find(candidate => normalizeHeader(candidate).includes(pattern));
+          if (key) return key;
+        }
+        return '';
+      };
       const read = patterns => {
         const key = keyFor(patterns);
         return key ? raw[key] : '';
       };
       const date = parseStatementDate(read(['transactiondate', 'valuedate', 'postingdate', 'date']));
       const note = String(read(['narration', 'description', 'particular', 'transactiondetails', 'details', 'remarks', 'merchant', 'payee', 'name']) || 'Bank transaction').trim();
+      const referenceId = String(read(['upitransactionid', 'transactionid', 'utr', 'referenceno', 'reference', 'ref']) || '').trim();
+      const account = String(read(['accountnumber', 'account', 'bank']) || 'Bank statement').trim();
+      const time = String(read(['transactiontime', 'time']) || '00:00').trim();
       const debitValue = parseAmountValue(read(['withdrawal', 'debit', 'paidout', 'outflow', 'dramount']));
       const creditValue = parseAmountValue(read(['deposit', 'credit', 'paidin', 'inflow', 'cramount', 'received']));
       const amountValue = parseAmountValue(read(['transactionamount', 'amount', 'value']));
@@ -1629,8 +1714,8 @@
       const balanceValue = parseAmountValue(read(['closingbalance', 'runningbalance', 'availablebalance', 'balance']));
       const category = categoryForStatement(note, type);
       const confidence = classificationConfidenceFor(note, type, category);
-      const fingerprint = [date, type, amount, note.toLowerCase(), balanceValue === null ? '' : balanceValue].join('|');
-      return { id: 'statement-' + Date.now() + '-' + index, fingerprint, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: balanceValue, account: 'Bank statement', time: '00:00', order: index, classificationConfidence: confidence, needsReview: confidence < 0.6 };
+      const row = { id: 'statement-' + Date.now() + '-' + index, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: balanceValue, account, time, order: index, referenceId, classificationConfidence: confidence, needsReview: confidence < 0.6 };
+      return { ...row, fingerprint: statementFingerprintFor(row) };
     };
     const looseStatementDatePattern = /\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)?\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,)?\s+20\d{2}|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+20\d{2})\b/i;
     const looseStatementDate = text => {
@@ -1647,7 +1732,8 @@
       const withoutDates = source
         .replace(new RegExp(looseStatementDatePattern.source, 'gi'), ' ')
         .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
-        .replace(/\b\d{10,}\b/g, ' ');
+        .replace(/\b\d{10,}\b/g, ' ')
+        .replace(/(?:^|\s)n(?=\d)/gi, ' ');
       const candidates = [...withoutDates.matchAll(/(?<![a-z])\d[\d,]*(?:\.\d{1,2})?(?![a-z])/gi)]
         .map(match => parseAmountValue(match[0]))
         .filter(value => value !== null && Math.abs(value) > 0 && !(value >= 1900 && value <= 2100));
@@ -1668,7 +1754,8 @@
       const expensePattern = /\b(sent|paid|payment|debit(?:ed)?|spent|spend|withdraw(?:al)?|purchase|bill|recharge|transfer(?:red)?\s+to|paid to|merchant payment)\b/i;
       const ignoredPattern = /\b(failed|pending|cancelled|canceled|reversed|declined)\b/i;
       const statusOnlyPattern = /^(?:google pay|gpay|transaction(?: history| statement)?|date|amount|status|completed|successful|success|paid|received|debit|credit|upi|details?)$/i;
-      return blocks.map((raw, index) => {
+      statementParseMeta = { detected: blocks.length, unreadable: 0, format: 'loose' };
+      const parsed = blocks.map((raw, index) => {
         if (ignoredPattern.test(raw)) return null;
         const date = looseStatementDate(raw);
         const amount = looseStatementAmount(raw);
@@ -1678,16 +1765,19 @@
         if (!income && !expense && !/\b(?:upi|transaction|merchant|google pay|gpay)\b/i.test(raw)) return null;
         const type = income && !expense ? 'income' : 'expense';
         const note = raw.split('\n')
-          .map(line => line.trim())
+           .map(line => line.trim())
+           .map(line => line.replace(/^\s*(?:\u20b9|n|rs\.?|inr)?\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?\s*$/i, ''))
           .filter(line => line && !looseStatementDate(line) && !/(?:₹|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/i.test(line) && !/^\d[\d,]*(?:\.\d{1,2})?$/.test(line) && !/^\d{1,2}:\d{2}/.test(line) && !/^\s*(?:transaction|upi)?\s*(?:id|reference|ref)\s*[:#-]?/i.test(line) && !statusOnlyPattern.test(line))
           .join(' ')
           .replace(/\s+/g, ' ')
           .trim() || 'Google Pay transaction';
          const category = categoryForStatement(note, type);
          const confidence = classificationConfidenceFor(note, type, category);
-         const fingerprint = [date, type, amount, note.toLowerCase(), ''].join('|');
-         return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: null, account: 'Google Pay statement', time: '00:00', order: index, classificationConfidence: confidence, needsReview: confidence < 0.6 };
-      }).filter(Boolean);
+          const row = { id: 'statement-' + Date.now() + '-loose-' + index, date, note, category, type, kind: transactionKindFor(note, type), merchant: merchantForRow({ note }), amount, balance: null, account: 'Statement', time: '00:00', order: index, classificationConfidence: confidence, needsReview: confidence < 0.6 };
+          return { ...row, fingerprint: statementFingerprintFor(row) };
+       }).filter(Boolean);
+      statementParseMeta.unreadable = Math.max(0, blocks.length - parsed.length);
+      return parsed;
     };
     const gpayMonthNumbers = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
     const gpayDatePattern = /\b(?:\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*,?\s*20\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\s*,?\s*20\d{2}|20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)?\d{2})\b/i;
@@ -1702,22 +1792,28 @@
         const month = gpayMonthNumbers[parts[2].toLowerCase()] || gpayMonthNumbers[parts[1].toLowerCase()];
         const day = Number(dayFirst ? parts[1] : parts[2]);
         const year = Number(parts[3]);
-        if (month && day >= 1 && day <= 31) return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const candidate = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        const parsed = new Date(candidate + 'T12:00:00');
+        if (month && parsed.getFullYear() === year && parsed.getMonth() + 1 === month && parsed.getDate() === day) return candidate;
       }
       return parseStatementDate(text);
     };
     const gpayAmountFromBlock = lines => {
-      const source = lines.join(' ');
-      const currencyMatches = [...source.matchAll(/(?:\u20b9|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/gi)];
-      if (currencyMatches.length) {
-        const raw = currencyMatches[currencyMatches.length - 1][0];
-        const value = Number(raw.replace(/[^\d.-]/g, ''));
-        if (Number.isFinite(value) && value > 0) return value;
-      }
-      const candidates = [...source.replace(/\b\d{8,}\b/g, ' ').matchAll(/(?<![a-z])\d[\d,]*(?:\.\d{1,2})?(?![a-z])/gi)]
-        .map(match => Number(match[0].replace(/,/g, '')))
-        .filter(value => Number.isFinite(value) && value > 0 && !(value >= 1900 && value <= 2100));
-      return candidates.length ? candidates[candidates.length - 1] : 0;
+      const currencyPattern = /(?:\u20b9|rs\.?|inr)\s*[+-]?\s*\d[\d,]*(?:\.\d{1,2})?/gi;
+      const currencyCandidates = lines.flatMap(line => [...String(line).matchAll(currencyPattern)].map(match => parseAmountValue(match[0])).filter(value => value !== null && value > 0));
+      if (currencyCandidates.length) return currencyCandidates[0];
+      const amountCandidates = lines.flatMap(line => {
+        const cleanedLine = String(line)
+          .replace(new RegExp(gpayDatePattern.source, 'gi'), ' ')
+          .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
+          .replace(/\b\d{8,}\b/g, ' ')
+          .replace(/(?:^|\s)n(?=\d)/gi, ' ');
+        if (/^(?:completed|successful|success|pending|failed|cancelled|canceled|paid|received|sent|status)$/i.test(cleanedLine.trim())) return [];
+        return [...cleanedLine.matchAll(/(?<![a-z])\d[\d,]*(?:\.\d{1,2})?(?![a-z])/gi)]
+          .map(match => parseAmountValue(match[0]))
+          .filter(value => value !== null && value > 0);
+      });
+      return amountCandidates.length ? amountCandidates[amountCandidates.length - 1] : 0;
     };
     const gpayUpiIdFromBlock = lines => {
       const source = lines.join(' ');
@@ -1730,7 +1826,10 @@
       const receivedMatch = source.match(/total\s+(?:received|credited|incoming)[\s:]*(?:\u20b9|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i);
       return { sent: sentMatch ? Number(sentMatch[1].replace(/,/g, '')) : null, received: receivedMatch ? Number(receivedMatch[1].replace(/,/g, '')) : null };
     };
-    const statementIdentityFor = row => row.upiId ? 'upi:' + String(row.upiId).replace(/[^a-z0-9]/gi, '').toLowerCase() : 'fingerprint:' + statementFingerprintFor(row);
+    const statementIdentityFor = row => {
+      const reference = statementReferenceFor(row);
+      return reference ? 'reference:' + reference : 'fingerprint:' + statementFingerprintFor(row);
+    };
     const parseGooglePayStatementRows = text => {
       const source = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
       if (!/(paid\s+to|received\s+from|self\s+transfer|upi\s*(?:transaction\s*)?id|total\s+sent|total\s+received)/i.test(source)) return [];
@@ -1744,7 +1843,8 @@
         } else if (block.length) block.push(line);
       });
       if (block.length) blocks.push(block);
-      return blocks.map((rawLines, index) => {
+      statementParseMeta = { detected: blocks.length, unreadable: 0, format: 'google-pay' };
+      const parsed = blocks.map((rawLines, index) => {
         const date = gpayDateFromLine(rawLines[0]);
         const amount = gpayAmountFromBlock(rawLines);
         if (!date || !amount) return null;
@@ -1769,14 +1869,20 @@
          const kind = selfTransfer ? 'transfer' : transactionKindFor(note, type);
          const category = categoryForStatement(note, type);
          const confidence = classificationConfidenceFor(note, type, category);
-         const fingerprint = upiId ? 'upi:' + upiId.replace(/[^a-z0-9]/gi, '').toLowerCase() : [date, type, amount, note.toLowerCase(), ''].join('|');
-         return { id: 'statement-' + Date.now() + '-gpay-' + index, fingerprint, upiId, date, note, category, type, kind, merchant: merchantForRow({ note }), amount, balance: null, account: 'Google Pay statement', time: (joined.match(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/i) || ['00:00'])[0], order: index, classificationConfidence: Math.min(confidence, !descriptor || !upiId ? 0.55 : confidence), needsReview: !descriptor || !upiId || confidence < 0.6 };
-      }).filter(Boolean);
+          const time = (joined.match(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/i) || ['00:00'])[0];
+          const row = { id: 'statement-' + Date.now() + '-gpay-' + index, upiId, date, note, category, type, kind, merchant: merchantForRow({ note }), amount, balance: null, account: 'Google Pay statement', time, order: index, classificationConfidence: Math.min(confidence, !descriptor || !upiId ? 0.55 : confidence), needsReview: !descriptor || !upiId || confidence < 0.6 };
+          return { ...row, fingerprint: statementFingerprintFor(row) };
+       }).filter(Boolean);
+      statementParseMeta.unreadable = Math.max(0, blocks.length - parsed.length);
+      return parsed;
     };
     const normalizeStatementRows = text => {
+      statementParseMeta = { detected: 0, unreadable: 0, format: 'unknown' };
       const googlePay = parseGooglePayStatementRows(text);
       if (googlePay.length) return googlePay;
-      const structured = parseStatementRows(text).map(statementRowFromRaw).filter(Boolean);
+      const rawRows = parseStatementRows(text);
+      const structured = rawRows.map(statementRowFromRaw).filter(Boolean);
+      if (rawRows.length) { statementParseMeta = { detected: rawRows.length, unreadable: Math.max(0, rawRows.length - structured.length), format: 'structured' }; }
       return structured.length ? structured : parseLooseStatementRows(text);
     };
     const recategorizeStatementTransactions = () => {
@@ -1827,7 +1933,9 @@
         loadingTask.promise.then(resolve).catch(error => { if (!cancelled) reject(error); });
       });
       const pages = [];
+      const failedPages = [];
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        try {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
         const items = content.items.filter(item => String(item.str || '').trim()).map(item => ({
@@ -1876,20 +1984,25 @@
           });
           return cells.join('');
         }).join('\n'));
+        } catch (error) {
+          failedPages.push(pageNumber);
+        }
       }
-      return pages.join('\n');
+      return { text: pages.join('\n'), pageCount: pdf.numPages, failedPages };
     };
     const statementRowsSorted = () => [...state.statementTransactions].sort((a, b) => (b.date + String(b.order || 0).padStart(5, '0')).localeCompare(a.date + String(a.order || 0).padStart(5, '0')));
     const statementTotals = rows => {
       const received = total(rows.filter(row => transactionKind(row) === 'income'));
-      const rawSpent = total(rows.filter(isSpendingTransaction));
-      const refunds = total(rows.filter(row => ['refund', 'cashback'].includes(transactionKind(row))));
-      const spent = Math.max(0, rawSpent - refunds);
+      const refundRows = rows.filter(row => ['refund', 'cashback'].includes(transactionKind(row)));
+      const refunds = total(refundRows);
+      const outgoingRows = rows.filter(isSpendingTransaction);
+      const rawSpent = total(outgoingRows);
+      const spent = rawSpent;
       const salary = total(rows.filter(row => transactionKind(row) === 'income' && row.category === 'Salary'));
       const transfers = total(rows.filter(row => transactionKind(row) === 'transfer'));
       const withBalance = [...rows].filter(row => Number.isFinite(Number(row.balance))).sort((a, b) => (a.date + String(a.order || 0).padStart(5, '0')).localeCompare(b.date + String(b.order || 0).padStart(5, '0')));
       const latestBalance = withBalance.length ? Number(withBalance[withBalance.length - 1].balance) : null;
-      return { received, spent, rawSpent, refunds, transfers, left: received - spent, salary, latestBalance };
+      return { received, spent, rawSpent, outgoing: rawSpent, refunds, transfers, left: received + refunds - spent, salary, latestBalance };
     };
     const statementStatBars = (received, spent, left) => {
       const base = Math.max(received, spent, Math.abs(left), 1);
@@ -1983,7 +2096,7 @@
       const totals = statementTotals(statementPreviewRows);
       const existing = new Set(state.statementTransactions.map(statementIdentityFor));
       const duplicates = statementPreviewRows.filter(row => existing.has(statementIdentityFor(row))).length;
-      const unclassified = statementPreviewRows.filter(row => row.needsReview || categoryDisplay(row.category) === 'Other').length;
+       const unclassified = statementPreviewRows.filter(row => row.needsReview || ['Other', 'Unidentified'].includes(categoryDisplay(row.category))).length;
       const categories = [...new Set(displayCategoryRows(statementPreviewRows).map(row => row.displayCategory))];
       target.innerHTML = [
         renderStat('Analysed', String(statementPreviewRows.length), 'valid rows detected', 'â„–'),
@@ -2005,13 +2118,13 @@
       const monthTotals = statementTotals(month);
       document.getElementById('statement-stats').innerHTML = [
         renderStat('Received', money(totals.received), totals.salary ? money(totals.salary) + ' salary detected' : 'credits in statement', '↑'),
-        renderStat('Spent', money(totals.spent), rows.filter(row => row.type === 'expense').length + ' debits / withdrawals', '↘'),
+         renderStat('Spent', money(totals.spent), rows.filter(isSpendingTransaction).length + ' payments / withdrawals', '↘'),
         renderStat('Left from received', money(totals.left), 'received minus spending', '◌', totals.left < 0),
         renderStat('Latest balance', totals.latestBalance === null ? '—' : money(totals.latestBalance), totals.latestBalance === null ? 'Add a balance column for this' : 'from the last balance row', '₹')
       ].join('');
-      const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+       const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => isSpendingTransaction(row) && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
       const max = Math.max(...categories.map(([, value]) => value), 1);
-      document.getElementById('statement-categories').innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / max * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, totals.spent) + '% of spending</span><span>' + rows.filter(row => row.type === 'expense' && row.category === category).length + ' rows</span></div></div>').join('') : '<div class="empty">Import a statement to see automatic spend categories.</div>';
+       document.getElementById('statement-categories').innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / max * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, totals.spent) + '% of spending</span><span>' + rows.filter(row => isSpendingTransaction(row) && row.category === category).length + ' payments</span></div></div>').join('') : '<div class="empty">Import a statement to see automatic spend categories.</div>';
       renderCategorySummary('statement-categories', rows, 'Import a statement to see automatic spend categories.');
       document.getElementById('statement-balance-card').innerHTML = rows.length ? '<div class="metric-large">' + (totals.latestBalance === null ? money(totals.left) : money(totals.latestBalance)) + '</div><div class="metric-caption">' + (totals.latestBalance === null ? 'calculated net movement' : 'latest reported balance') + '</div><div style="height:18px"></div><div class="budget-label"><span>This month received</span><span>' + money(monthTotals.received) + '</span></div><div class="budget-label"><span>This month spent</span><span>' + money(monthTotals.spent) + '</span></div><div class="budget-foot"><span>Available from imported rows</span><span>' + money(monthTotals.left) + '</span></div>' : '<div class="empty">Your latest balance will appear here after import.</div>';
       document.getElementById('statement-table').innerHTML = rows.length ? rows.map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><span class="pill">' + escapeHtml(row.category) + '</span></td><td><span class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? 'Received' : 'Spent') + '</span></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td>' + (row.balance === null ? '—' : money(row.balance)) + '</td><td><button class="icon-btn" data-delete-statement="' + row.id + '" aria-label="Delete imported row">×</button></td></tr>').join('') : '<tr><td colspan="7"><div class="empty">No statement transactions yet. Import a CSV or paste statement rows above.</div></td></tr>';
@@ -2243,10 +2356,10 @@
     });
     document.getElementById('split-income').addEventListener('input', event => { return; });
     const analyzeStatementText = () => {
-      if (!statementDraftDocument) statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: 'Pasted statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0 };
+      if (!statementDraftDocument) statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: 'Pasted statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0, pageCount: 1, failedPages: [] };
       statementDraftDocument.text = document.getElementById('statement-text').value;
       statementPreviewRows = normalizeStatementRows(document.getElementById('statement-text').value);
-      statementPreviewMeta = { sourceTotals: gpayStatementSummary(statementDraftDocument.text), duplicates: 0, review: statementPreviewRows.filter(row => row.needsReview).length, failedPages: statementDraftDocument.failedPages || [] };
+      statementPreviewMeta = { sourceTotals: gpayStatementSummary(statementDraftDocument.text), duplicates: 0, review: statementPreviewRows.filter(row => row.needsReview).length, failedPages: statementDraftDocument.failedPages || [], pageCount: statementDraftDocument.pageCount || 1, unreadable: statementParseMeta.unreadable || 0 };
       if (!statementPreviewRows.length) showToast('No valid transactions found. Check that each payment has a date and amount.');
       else showToast(statementPreviewRows.length + ' statement rows detected');
       renderStatementPreview();
@@ -2254,19 +2367,25 @@
     };
     const importStatementRows = rows => {
       if (!rows.length) return 0;
-      const documentMeta = statementDraftDocument || { id: 'statement-doc-' + Date.now(), name: 'Imported statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0 };
-      const replacing = statementReplacementId && String(statementReplacementId) !== String(documentMeta.id);
+      const documentMeta = statementDraftDocument || { id: 'statement-doc-' + Date.now(), name: 'Imported statement', kind: 'text', importedAt: new Date().toISOString(), text: document.getElementById('statement-text').value, rowCount: 0, pageCount: 1, failedPages: [] };
+      const matchingDocument = documentMeta.sourceHash && state.statementDocuments.find(document => document.sourceHash && document.sourceHash === documentMeta.sourceHash);
+      const replacementDocumentId = statementReplacementId || matchingDocument?.id || null;
+      const replacing = replacementDocumentId && String(replacementDocumentId) !== String(documentMeta.id);
       if (replacing) {
-        state.statementTransactions = state.statementTransactions.filter(row => String(row.statementId) !== String(statementReplacementId));
-        state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(statementReplacementId));
-        deleteStatementFile(statementReplacementId);
+        state.statementTransactions = state.statementTransactions.filter(row => String(row.statementId) !== String(replacementDocumentId));
+        state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(replacementDocumentId));
+        deleteStatementFile(replacementDocumentId);
       }
       const existing = new Set(state.statementTransactions.map(statementIdentityFor));
       const fresh = rows.filter(row => !existing.has(statementIdentityFor(row))).map(row => ({ ...row, fingerprint: statementFingerprintFor(row), statementId: documentMeta.id }));
       const duplicates = rows.length - fresh.length;
-      lastStatementImport = { imported: fresh.length, duplicates, total: rows.length };
+      const importedRows = fresh;
+      const reportRows = rows;
+      const reportCategories = new Set(displayCategoryRows(reportRows).map(row => row.displayCategory));
+      lastStatementImport = { imported: importedRows.length, duplicates, total: reportRows.length, pages: documentMeta.pageCount || 1, detected: Math.max(reportRows.length, statementParseMeta.detected || 0), small: reportRows.filter(row => number(row.amount) > 0 && number(row.amount) <= 50).length, incoming: total(reportRows.filter(row => transactionKind(row) === 'income')), outgoing: total(reportRows.filter(isSpendingTransaction)), transfers: total(reportRows.filter(row => transactionKind(row) === 'transfer')), refunds: total(reportRows.filter(row => ['refund', 'cashback'].includes(transactionKind(row)))), unreadable: (statementPreviewMeta.unreadable || statementParseMeta.unreadable || 0) + (documentMeta.failedPages || []).length, categories: reportCategories.size, sourceTotals: statementPreviewMeta.sourceTotals || {} };
       if (fresh.length || replacing) {
         documentMeta.rowCount = fresh.length;
+        documentMeta.detectedRows = reportRows.length;
         state.statementTransactions.push(...fresh);
         state.statementDocuments = state.statementDocuments.filter(document => String(document.id) !== String(documentMeta.id));
         state.statementDocuments.push(documentMeta);
@@ -2339,15 +2458,17 @@
       try {
         if (/\.xlsx?$/i.test(file.name)) throw new Error('Excel workbooks are not parsed directly offline yet. Export this sheet as CSV or TSV and upload it again.');
         const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-        const extractedText = isPdf ? await extractPdfStatementText(file) : await file.text();
-        statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: file.name, kind: isPdf ? 'pdf' : 'text', importedAt: new Date().toISOString(), text: extractedText, rowCount: 0 };
+        const extracted = isPdf ? await extractPdfStatementText(file) : { text: await file.text(), pageCount: 1, failedPages: [] };
+        const sourceHash = await sourceFingerprintForFile(file);
+        const extractedText = extracted.text;
+        statementDraftDocument = { id: 'statement-doc-' + Date.now(), name: file.name, kind: isPdf ? 'pdf' : 'text', importedAt: new Date().toISOString(), text: extractedText, rowCount: 0, pageCount: extracted.pageCount || 1, failedPages: extracted.failedPages || [], sourceHash };
         if (isPdf) await saveStatementFile(statementDraftDocument.id, file);
         document.getElementById('statement-text').value = extractedText;
          const rows = analyzeStatementText();
          if (rows.length) {
            const imported = importStatementRows(rows);
            setView('overview');
-           showToast(imported + ' transactions imported automatically' + (lastStatementImport.duplicates ? '; ' + lastStatementImport.duplicates + ' duplicates skipped' : '') + (rows.some(row => row.needsReview) ? '; uncertain rows placed in Other' : ''));
+            showToast(imported + ' transactions imported automatically' + (lastStatementImport.duplicates ? '; ' + lastStatementImport.duplicates + ' duplicates skipped' : '') + (rows.some(row => row.needsReview) ? '; uncertain rows placed in Unidentified' : ''));
          }
       } catch (error) {
         document.getElementById('statement-text').value = '';
@@ -2421,7 +2542,7 @@
       });
     }
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-    navigator.serviceWorker.register('./sw.js?v=16').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=17').catch(() => {});
     }
     renderAll();
   </script>
