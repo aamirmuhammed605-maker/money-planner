@@ -360,6 +360,37 @@
       .calendar-grid { gap: 4px; }
       .calendar-day { padding: 9px 4px; }
     }
+    .internal-data-view, .nav-btn[data-view="transactions"], .btn[data-view="transactions"] { display: none !important; }
+    .statement-source-text, .statement-source-frame { display: none !important; }
+    .raw-statement-table, .statement-overview-table, #statement-preview-table, #monthly-transactions, #recent-activity, #daily-transactions { display: none !important; }
+    .import-summary-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 15px; }
+    .import-summary-grid .stat { min-height: 106px; padding: 14px; }
+    .import-summary-grid .stat-value { font-size: 21px; margin-top: 10px; }
+    .category-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .category-summary-grid.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .category-summary-card { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-align: left; transition: .18s ease; }
+    .category-summary-card:hover { border-color: var(--mint-3); transform: translateY(-1px); box-shadow: 0 8px 22px rgba(47,73,59,.08); }
+    .category-summary-card .category-summary-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+    .category-summary-card strong { display: block; font-size: 12px; line-height: 1.25; }
+    .category-summary-card .category-summary-amount { display: block; margin-top: 8px; font-size: 17px; font-weight: 900; letter-spacing: -.04em; }
+    .category-summary-card .category-summary-meta { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .category-summary-card .progress { margin-top: 10px; height: 6px; }
+    .category-summary-empty { grid-column: 1 / -1; }
+    .secondary-details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+    .secondary-details summary { cursor: pointer; color: var(--muted); font-size: 11px; font-weight: 800; }
+    .secondary-details[open] summary { color: var(--mint-3); margin-bottom: 14px; }
+    .summary-card-spacer { margin-top: 18px; }
+    .category-modal { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 18px; background: rgba(8,28,18,.58); backdrop-filter: blur(6px); }
+    .category-modal[hidden] { display: none; }
+    .category-card { width: min(100%, 760px); max-height: min(88vh, 760px); overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 80px rgba(0,0,0,.22); }
+    .category-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .category-detail-header h2 { margin: 4px 0; font-size: 25px; }
+    .category-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+    .category-detail-list { display: grid; gap: 2px; }
+    .category-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef2ed; font-size: 12px; }
+    .category-detail-row span { color: var(--muted); }
+    .category-detail-rows { margin-top: 10px; }
+    @media (max-width: 780px) { .import-summary-grid, .category-summary-grid, .category-summary-grid.compact, .category-detail-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -518,7 +549,7 @@
             <p class="subtle" style="margin:18px 0 0;font-size:11px">Google Pay PDFs, bank PDFs, CSV/TSV, and JSON are extracted locally in your browser. Password-protected PDFs ask only for their document-opening password. Excel workbooks should be exported as CSV/TSV so they can be read offline without a third-party upload.</p>
             </div>
           </div>
-          <div class="card" id="statement-library-card"><div class="card-head"><div><h2>Saved statements</h2><p class="subtle">Reopen a statement, view its extracted PDF source, upload a replacement, or delete it.</p></div><div class="page-head-actions"><button class="btn small danger-btn" id="reset-statement-data-btn" type="button">Reset imported data</button><button class="btn small" id="statement-library-upload-btn" type="button">+ Upload another</button></div></div><div class="statement-library" id="statement-library"></div></div>
+          <div class="card" id="statement-library-card"><div class="card-head"><div><h2>Saved statements</h2><p class="subtle">Review an import summary, upload a replacement, or delete a statement and its stored rows.</p></div><div class="page-head-actions"><button class="btn small danger-btn" id="reset-statement-data-btn" type="button">Reset imported data</button><button class="btn small" id="statement-library-upload-btn" type="button">+ Upload another</button></div></div><div class="statement-library" id="statement-library"></div></div>
           <div class="card statement-source" id="statement-source-card" style="display:none"><div class="card-head"><div><h2 id="statement-source-title">Statement source</h2><p class="subtle" id="statement-source-note">The original PDF is kept only on this device when browser storage allows it.</p></div><button class="btn small" id="statement-source-close-btn" type="button">Close source</button></div><iframe class="statement-source-frame" id="statement-source-frame" title="Saved statement PDF"></iframe><pre class="statement-source-text" id="statement-source-text"></pre></div>
           <div class="card statement-preview" id="statement-preview-card" style="display:none"><div class="card-head"><div><h2>Preview</h2><p class="subtle" id="statement-preview-note">Review the detected rows before saving them.</p></div><span class="pill" id="statement-preview-count">0 rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="statement-preview-table"></tbody></table></div></div>
           <div class="stat-grid" id="statement-stats"></div>
@@ -536,6 +567,14 @@
     </main>
   </div>
   <div class="toast" id="toast"></div>
+  <div class="category-modal" id="category-detail-modal" hidden>
+    <div class="category-card" role="dialog" aria-modal="true" aria-labelledby="category-detail-title">
+      <div class="category-detail-header"><div><div class="eyebrow">Category detail</div><h2 id="category-detail-title">Spending category</h2><p class="subtle" id="category-detail-note">Calculated from your saved statement data.</p></div><button class="icon-btn" id="category-detail-close" type="button" aria-label="Close category detail">×</button></div>
+      <div class="stat-grid" id="category-detail-stats"></div>
+      <div class="category-detail-grid"><div><div class="eyebrow">Top merchants</div><div class="category-detail-list" id="category-detail-merchants"></div></div><div><div class="eyebrow">Six-month trend</div><div class="category-detail-list" id="category-detail-trend"></div></div></div>
+      <details class="secondary-details"><summary>Show supporting imported rows</summary><div class="category-detail-rows" id="category-detail-rows"></div></details>
+    </div>
+  </div>
   <div class="password-modal" id="pdf-password-modal" hidden>
     <div class="password-card" role="dialog" aria-modal="true" aria-labelledby="pdf-password-title">
       <div class="password-icon" aria-hidden="true">⌑</div>
@@ -726,6 +765,68 @@
     const total = rows => rows.reduce((sum, row) => sum + number(row.amount), 0);
     const categoryTotal = (rows, category) => total(rows.filter(row => row.category === category));
     const pct = (a, b) => b ? Math.min(100, Math.round((a / b) * 100)) : 0;
+    const categoryDisplay = category => ({
+      'Food & dining': 'Food & Dining',
+      'Bills & utilities': 'Bills & Utilities',
+      'Books & education': 'Education',
+      'Health': 'Healthcare',
+      'Personal care': 'Personal',
+      'Transport': 'Travel & Transport',
+      'Friends': 'Friends & Family',
+      'Father': 'Friends & Family',
+      'Mother': 'Friends & Family',
+      'Family': 'Friends & Family',
+      'Gifts & donations': 'Personal'
+    }[category] || category || 'Other');
+    const displayCategoryRows = rows => rows.filter(isSpendingTransaction).map(row => ({ ...row, displayCategory: categoryDisplay(row.category) }));
+    const displayCategoryGroups = rows => {
+      const groups = {};
+      displayCategoryRows(rows).forEach(row => {
+        const category = row.displayCategory;
+        if (!groups[category]) groups[category] = { category, total: 0, count: 0, rows: [] };
+        groups[category].total += number(row.amount);
+        groups[category].count += 1;
+        groups[category].rows.push(row);
+      });
+      return Object.values(groups).sort((a, b) => b.total - a.total);
+    };
+    const budgetForDisplayCategory = category => Object.entries(state.budgets).filter(([key]) => categoryDisplay(key) === category).reduce((sum, [, value]) => sum + number(value), 0);
+    function renderCategorySummary(targetId, rows, emptyText = 'No categorized spending for this period yet.') {
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const groups = displayCategoryGroups(rows);
+      const spent = total(rows.filter(isSpendingTransaction));
+      target.classList.add('category-summary-grid');
+      target.innerHTML = groups.length ? groups.map(group => {
+        const budget = budgetForDisplayCategory(group.category);
+        const ratio = budget ? pct(group.total, budget) : pct(group.total, spent);
+        const budgetText = budget ? money(Math.max(0, budget - group.total)) + ' left' : pct(group.total, spent) + '% of spending';
+        return '<button class="category-summary-card" type="button" data-category-detail="' + escapeHtml(group.category) + '"><span class="category-summary-top"><span><strong>' + escapeHtml(group.category) + '</strong><span class="category-summary-meta">' + group.count + ' payment' + (group.count === 1 ? '' : 's') + '</span></span><span class="pill">' + pct(group.total, spent) + '%</span></span><span class="category-summary-amount">' + money(group.total) + '</span><span class="category-summary-meta">' + escapeHtml(budgetText) + '</span><span class="progress"><span style="width:' + ratio + '%"></span></span></button>';
+      }).join('') : '<div class="empty category-summary-empty">' + escapeHtml(emptyText) + '</div>';
+    }
+    function ensureSummaryContainer(id, anchorId, className = 'category-summary-grid compact') {
+      let target = document.getElementById(id);
+      if (target) return target;
+      const anchor = document.getElementById(anchorId);
+      if (!anchor) return null;
+      target = document.createElement('div');
+      target.id = id;
+      target.className = className;
+      if (!className.includes('import-summary-grid')) target.classList.add('category-summary-grid');
+      anchor.parentNode.insertBefore(target, anchor);
+      return target;
+    }
+    function ensureSummaryCard(targetId, anchorId, title, note) {
+      let target = document.getElementById(targetId);
+      if (target) return target;
+      const anchor = document.getElementById(anchorId)?.closest('.card');
+      if (!anchor) return null;
+      const card = document.createElement('div');
+      card.className = 'card summary-card-spacer';
+      card.innerHTML = '<div class="card-head"><div><h2>' + escapeHtml(title) + '</h2><p class="subtle">' + escapeHtml(note) + '</p></div></div><div class="merchant-list" id="' + escapeHtml(targetId) + '"></div>';
+      anchor.parentNode.insertBefore(card, anchor);
+      return document.getElementById(targetId);
+    }
     const daysUntil = date => Math.ceil((new Date(`${date}T12:00:00`) - new Date(`${iso(today)}T12:00:00`)) / 86400000);
     const commitmentLabel = type => type === 'Credit card' ? 'Card' : type === 'Loan' ? 'Loan' : 'Bill';
     const escapeHtml = value => String(value).replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#039;', '"':'&quot;' }[char]));
@@ -763,9 +864,7 @@
       const target = document.getElementById('overview-month-categories');
       if (!target) return;
       const rows = monthExpenses();
-      const spent = total(rows);
-      const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
-      target.innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, spent) + '% of this month</span><span>' + rows.filter(row => row.category === category).length + ' rows</span></div></div>').join('') : '<div class="empty">No spending imported or logged for this month yet.</div>';
+      renderCategorySummary(target.id, rows, 'No spending imported for this month yet.');
     }
 
     const merchantGroups = (rows, search = '') => {
@@ -808,6 +907,31 @@
       target.innerHTML = groups.length ? groups.map(group => '<button class="merchant-row" type="button" data-recipient="' + escapeHtml(group.merchant) + '"><span><strong>' + escapeHtml(group.merchant) + '</strong><span>' + group.count + ' incoming transaction' + (group.count === 1 ? '' : 's') + '</span></span><span class="merchant-total">' + money(group.total) + '</span></button>').join('') : '<div class="empty">No incoming payments match yet.</div>';
     }
 
+    function renderCategoryDetail(category) {
+      const modal = document.getElementById('category-detail-modal');
+      if (!modal) return;
+      const rows = allTransactions().filter(row => isSpendingTransaction(row) && categoryDisplay(row.category) === category);
+      const currentRows = rows.filter(row => String(row.date || '').slice(0, 7) === currentMonthKey());
+      const currentSpent = total(currentRows);
+      const allSpent = total(rows);
+      const monthSpent = total(monthExpenses());
+      const budget = budgetForDisplayCategory(category);
+      const topMerchants = merchantGroups(currentRows).slice(0, 6);
+      const months = monthOptions();
+      document.getElementById('category-detail-title').textContent = category;
+      document.getElementById('category-detail-note').textContent = rows.length ? 'Grouped from ' + rows.length + ' imported payment' + (rows.length === 1 ? '' : 's') + '. Raw descriptions stay private unless you open the supporting rows.' : 'No imported payments in this category yet.';
+      document.getElementById('category-detail-stats').innerHTML = [
+        renderStat('This month', money(currentSpent), pct(currentSpent, monthSpent) + '% of monthly spending', 'â†˜'),
+        renderStat('All imported', money(allSpent), rows.length + ' payments', 'â—Ž'),
+        renderStat('Budget', budget ? money(budget) : 'â€”', budget ? (currentSpent > budget ? 'over budget' : money(Math.max(0, budget - currentSpent)) + ' remaining') : 'set a category limit', 'âœ¦', Boolean(budget && currentSpent > budget)),
+        renderStat('Share', pct(currentSpent, monthSpent) + '%', 'current-month share', '%')
+      ].join('');
+      document.getElementById('category-detail-merchants').innerHTML = topMerchants.length ? topMerchants.map(group => '<div class="category-detail-row"><span>' + escapeHtml(group.merchant) + ' Â· ' + group.count + ' payment' + (group.count === 1 ? '' : 's') + '</span><strong>' + money(group.total) + '</strong></div>').join('') : '<div class="empty">No merchants identified for this category yet.</div>';
+      document.getElementById('category-detail-trend').innerHTML = months.map(key => { const value = total(rows.filter(row => String(row.date || '').slice(0, 7) === key)); return '<div class="category-detail-row"><span>' + escapeHtml(monthLabel(key)) + '</span><strong>' + money(value) + '</strong></div>'; }).join('');
+      document.getElementById('category-detail-rows').innerHTML = currentRows.length ? currentRows.slice(0, 30).map(row => '<div class="category-detail-row"><span>' + readableDate(row.date) + ' Â· ' + escapeHtml(merchantForRow(row)) + '</span><strong>' + money(row.amount) + '</strong></div>').join('') : '<div class="empty">No supporting rows for this month.</div>';
+      modal.hidden = false;
+    }
+
     function renderDailyPlan() {
       const dateInput = document.getElementById('daily-date');
       if (!dateInput) return;
@@ -827,6 +951,8 @@
         renderStat('Remaining', remaining === null ? '—' : money(Math.max(0, remaining)), remaining === null ? 'no daily limit yet' : remaining < 0 ? 'over daily limit' : 'inside daily limit', '◌', remaining !== null && remaining < 0)
       ].join('');
       document.getElementById('daily-budget-input').value = dailyBudget || '';
+      const dailyActivityCard = document.getElementById('daily-transactions')?.closest('.card');
+      if (dailyActivityCard) { const heading = dailyActivityCard.querySelector('h2'); if (heading) heading.textContent = 'Daily spending by category'; }
       document.getElementById('daily-activity-note').textContent = rows.length ? rows.length + ' imported transaction' + (rows.length === 1 ? '' : 's') + ' on ' + readableDate(selectedDailyDate, { day: 'numeric', month: 'long', year: 'numeric' }) : 'No imported transactions on this date.';
       document.getElementById('daily-transactions').innerHTML = rows.length ? rows.slice(0, 12).map(row => {
         const kind = transactionKind(row);
@@ -838,6 +964,16 @@
       spendRows.forEach(row => { const category = row.category || 'Other'; categoryGroups[category] = (categoryGroups[category] || 0) + number(row.amount); });
       const categories = Object.entries(categoryGroups).sort((a, b) => b[1] - a[1]);
       document.getElementById('daily-categories').innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + pct(value, spent) + '%"></span></div></div>').join('') : '<div class="empty">No spending categories for this date.</div>';
+      document.getElementById('daily-activity-note').textContent = rows.length ? rows.length + ' imported payment' + (rows.length === 1 ? '' : 's') + ' on ' + readableDate(selectedDailyDate, { day: 'numeric', month: 'long', year: 'numeric' }) : 'No imported payments on this date.';
+      const dailySummary = ensureSummaryContainer('daily-category-summary', 'daily-transactions');
+      if (dailySummary) renderCategorySummary('daily-category-summary', spendRows, 'No spending categories for this date.');
+      const dailyCategories = document.getElementById('daily-categories');
+      if (dailyCategories) {
+        dailyCategories.classList.add('merchant-list');
+        const label = dailyCategories.previousElementSibling;
+        if (label) label.textContent = 'Top merchants today';
+        renderMerchantList('daily-categories', spendRows);
+      }
       updateSplit();
     }
 
@@ -895,6 +1031,16 @@
       document.getElementById('budget-status').textContent = over ? 'Needs attention' : 'On track';
       document.getElementById('budget-status').style.background = over ? '#fff0ea' : '';
       document.getElementById('budget-status').style.color = over ? '#d6804b' : '';
+      const recentTarget = document.getElementById('recent-activity');
+      const recentCard = recentTarget?.closest('.card');
+      if (recentCard) {
+        const heading = recentCard.querySelector('h2');
+        const note = recentCard.querySelector('.subtle');
+        if (heading) heading.textContent = 'Category-first overview';
+        if (note) note.textContent = 'Imported payments are grouped so the dashboard stays easy to read.';
+        const summary = ensureSummaryContainer('overview-category-summary', 'recent-activity');
+        if (summary) renderCategorySummary('overview-category-summary', month, 'No current-month spending imported yet.');
+      }
       const recent = [...allExpenses()].sort((a,b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)).slice(0, 5);
       document.getElementById('recent-activity').innerHTML = recent.length ? recent.map(row => `<div class="activity-item"><div class="activity-icon">${catIcon(row.category)}</div><div><div class="activity-title">${escapeHtml(row.note)}</div><div class="activity-meta">${row.category} · ${escapeHtml(row.account || 'Cash / bank')} · ${readableDate(row.date)}</div></div><div class="activity-amount">-${money(row.amount)}</div></div>`).join('') : '<div class="empty">No activity yet.</div>';
       const overviewStatementCard = document.getElementById('overview-statement-summary');
@@ -925,7 +1071,8 @@
       }
       const summary = statementTotals(rows);
       const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
-      const categoryRows = categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / Math.max(summary.spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, summary.spent) + '% of spending</span><span>' + rows.filter(row => row.type === 'expense' && row.category === category).length + ' rows</span></div></div>').join('');
+      const displayCategories = displayCategoryGroups(rows);
+      const categoryRows = displayCategories.map(group => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(group.category) + '</span><span>' + money(group.total) + '</span></div><div class="progress"><span style="width:' + Math.round(group.total / Math.max(summary.spent, 1) * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(group.total, summary.spent) + '% of spending</span><span>' + group.count + ' payments</span></div></div>').join('');
       const visibleRows = rows.slice(0, 80).map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(category => '<option value="' + escapeHtml(category) + '"' + (category === row.category ? ' selected' : '') + '>' + escapeHtml(category) + '</option>').join('') + '</select></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td><button class="icon-btn" data-delete-statement-row="' + escapeHtml(row.id) + '" aria-label="Delete imported row">&times;</button></td></tr>').join('');
       card.style.display = '';
       card.innerHTML = '<div class="card-head"><div><div class="eyebrow">Current month</div><h2>' + escapeHtml(monthLabel(currentMonthKey())) + ' statement</h2><p class="subtle">Salary, spending, balance, and categories from this month. Change categories here and the planner updates immediately.</p></div><button class="btn small" data-view="statement">Manage statements</button></div><div class="stat-grid">' + renderStat('Received', money(summary.received), summary.salary ? money(summary.salary) + ' salary detected' : 'credits detected', '+') + renderStat('Spent', money(summary.spent), rows.filter(row => row.type === 'expense').length + ' categorized transactions', '-') + renderStat('Left', money(summary.left), 'received minus spending', '=') + renderStat('Balance', summary.latestBalance === null ? '--' : money(summary.latestBalance), summary.latestBalance === null ? 'no balance column found' : 'latest reported balance', 'Rs') + '</div><div style="margin-top:18px"><div class="eyebrow">Spending categories</div>' + (categoryRows || '<div class="empty">No spending categories found yet.</div>') + '</div><div class="statement-overview-table"><div class="card-head"><div><div class="eyebrow">Categorize transactions</div><p class="subtle">Choose a category for each imported row.</p></div><span class="pill">' + Math.min(rows.length, 80) + (rows.length > 80 ? ' of ' + rows.length : '') + ' rows</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody>' + visibleRows + '</tbody></table></div></div>' + (rows.length > 80 ? '<p class="subtle" style="margin:12px 0 0;font-size:11px">Showing the first 80 rows here. Use Manage statements for every imported row.</p>' : '');
@@ -1051,8 +1198,10 @@
       const spent = total(spending);
       const groups = merchantGroups(currentRows);
       const topCategory = Object.entries(Object.fromEntries(financeCategories.map(category => [category, total(spending.filter(row => row.category === category))]))).sort((a, b) => b[1] - a[1])[0];
+      const topDisplayCategory = displayCategoryGroups(spending)[0] || null;
       const activeDays = Object.entries(spending.reduce((map, row) => { map[row.date] = (map[row.date] || 0) + 1; return map; }, {})).sort((a, b) => b[1] - a[1]);
       document.getElementById('analytics-stats').innerHTML = [renderStat('Spent this month', money(spent), spending.length + ' spending rows', '↘'), renderStat('Average per day', money(Math.round(spent / Math.max(new Date().getDate(), 1))), 'based on this month', '◷'), renderStat('Top category', topCategory && topCategory[1] ? topCategory[0] : 'None yet', topCategory && topCategory[1] ? money(topCategory[1]) : 'Import a statement', '✦'), renderStat('Most used merchant', groups[0] ? groups[0].merchant : 'None yet', groups[0] ? groups[0].count + ' payments' : 'No spending rows', '◎')].join('');
+      document.getElementById('analytics-stats').innerHTML = [renderStat('Spent this month', money(spent), spending.length + ' spending rows', 'â†˜'), renderStat('Average per day', money(Math.round(spent / Math.max(new Date().getDate(), 1))), 'based on this month', 'â—·'), renderStat('Top category', topDisplayCategory ? topDisplayCategory.category : 'None yet', topDisplayCategory ? money(topDisplayCategory.total) : 'Import a statement', 'âœ¦'), renderStat('Most used merchant', groups[0] ? groups[0].merchant : 'None yet', groups[0] ? groups[0].count + ' payments' : 'No spending rows', 'â—Ž')].join('');
       renderMerchantList('merchant-list', currentRows, document.getElementById('merchant-search')?.value || '');
       renderRecipientList(currentRows, document.getElementById('recipient-search')?.value || '');
       const biggest = spending.slice().sort((a, b) => b.amount - a.amount)[0];
@@ -1064,6 +1213,7 @@
         expensiveDay ? 'Your most expensive day was ' + readableDate(expensiveDay[0], { day: 'numeric', month: 'short' }) + ' at ' + money(expensiveDay[1]) + '.' : 'Your expensive day will appear after import.',
         activeDays[0] ? 'Your most active spending day had ' + activeDays[0][1] + ' payments.' : 'Your active spending day will appear after import.'
       ];
+      if (topDisplayCategory) habits[0] = topDisplayCategory.category + ' is your biggest spending category this month at ' + money(topDisplayCategory.total) + '.';
       document.getElementById('spending-habits').innerHTML = habits.map(text => '<div class="budget-row"><div class="budget-label"><span>' + text + '</span></div></div>').join('') || '<div class="empty">No patterns yet.</div>';
       const months = monthOptions();
       const selectA = document.getElementById('compare-month-a');
@@ -1109,6 +1259,7 @@
       const spending = rows.filter(isSpendingTransaction);
       const incoming = rows.filter(row => transactionKind(row) === 'income');
       const categoryMatch = financeCategories.find(category => text.includes(category.toLowerCase().split(' & ')[0]) || text.includes(category.toLowerCase()));
+      const displayCategoryMatch = [...new Set(displayCategoryGroups(spending).map(group => group.category))].find(category => text.includes(category.toLowerCase()) || text.includes(category.toLowerCase().split(' & ')[0]));
       const nameMatch = merchantGroups(allTransactions()).find(group => text.includes(normalizedTransactionText(group.merchant)) && normalizedTransactionText(group.merchant));
       if (/compare|versus|vs|difference/.test(text) && /month/.test(text)) {
         const previousKey = monthKeyOffset(-1);
@@ -1124,7 +1275,7 @@
       }
       if (/biggest|largest|highest/.test(text) && /expense|payment|spend/.test(text)) { const biggest = spending.slice().sort((a, b) => b.amount - a.amount)[0]; return biggest ? 'Your biggest payment in ' + monthLabel(monthKey) + ' was ' + money(biggest.amount) + ' to ' + merchantForRow(biggest) + ' on ' + readableDate(biggest.date) + '.' : 'I do not have a spending transaction for ' + monthLabel(monthKey) + '.'; }
       if (nameMatch) { const nameRows = allTransactions().filter(row => merchantForRow(row) === nameMatch.merchant && isSpendingTransaction(row) && String(row.date || '').slice(0, 7) === monthKey); return nameRows.length ? 'You paid ' + nameMatch.merchant + ' ' + nameRows.length + ' time' + (nameRows.length === 1 ? '' : 's') + ' in ' + monthLabel(monthKey) + ', totaling ' + money(total(nameRows)) + '.' : 'I found ' + nameMatch.merchant + ', but not in ' + monthLabel(monthKey) + '.'; }
-      if (categoryMatch) { const categoryRows = spending.filter(row => row.category.toLowerCase().includes(categoryMatch.toLowerCase().split(' & ')[0])); return 'You spent ' + money(total(categoryRows)) + ' on ' + categoryMatch + ' in ' + monthLabel(monthKey) + ' across ' + categoryRows.length + ' transaction' + (categoryRows.length === 1 ? '' : 's') + '.'; }
+      if (displayCategoryMatch || categoryMatch) { const requestedCategory = displayCategoryMatch || categoryMatch; const categoryRows = spending.filter(row => categoryDisplay(row.category) === requestedCategory || String(row.category || '').toLowerCase().includes(String(requestedCategory).toLowerCase().split(' & ')[0])); return 'You spent ' + money(total(categoryRows)) + ' on ' + requestedCategory + ' in ' + monthLabel(monthKey) + ' across ' + categoryRows.length + ' transaction' + (categoryRows.length === 1 ? '' : 's') + '.'; }
       if (/income|received|salary|money came in/.test(text)) return 'You received ' + money(total(rows.filter(row => transactionKind(row) === 'income'))) + ' in ' + monthLabel(monthKey) + '.';
       if (/subscription/.test(text)) { const subscriptions = recurringCandidates().filter(candidate => /subscription|premium|netflix|spotify|youtube|mobile|internet/.test(candidate.merchant.toLowerCase())); return subscriptions.length ? 'Possible subscriptions total about ' + money(total(subscriptions.map(item => ({ amount: item.averageAmount })))) + ' per cycle.' : 'I do not have enough repeated payments to identify subscriptions yet.'; }
       return 'You spent ' + money(total(spending)) + ' in ' + monthLabel(monthKey) + ' across ' + spending.length + ' transaction' + (spending.length === 1 ? '' : 's') + '.';
@@ -1162,6 +1313,7 @@
       const categories = Object.entries(Object.fromEntries([...new Set([...Object.keys(state.budgets), ...rows.map(row => row.category).filter(Boolean)])].map(category => [category, categoryTotal(rows, category)]))).filter(([,value]) => value > 0).sort((a,b) => b[1]-a[1]);
       const max = Math.max(...categories.map(([,value]) => value), 1);
       document.getElementById('weekly-categories').innerHTML = categories.length ? categories.map(([category,value]) => `<div class="budget-row"><div class="budget-label"><span>${escapeHtml(category)}</span><span>${money(value)}</span></div><div class="progress"><span style="width:${Math.round(value/max*100)}%"></span></div><div class="budget-foot"><span>${pct(value,spent)}% of weekly spend</span><span>${category === (top && top[0]) ? 'Most used' : ''}</span></div></div>`).join('') : '<div class="empty">No imported spending in this week yet.</div>';
+      renderCategorySummary('weekly-categories', rows, 'No imported spending in this week yet.');
       const daysWithData = new Set([...rows.map(row => row.date), ...allTransactions().filter(row => row.date >= weekStartFor(end) && row.date <= end && transactionKind(row) === 'income').map(row => row.date)]).size;
       document.getElementById('weekly-checkin').innerHTML = `<div class="metric-large">${daysWithData}/7</div><div class="metric-caption">days with imported money activity</div><div style="height:18px"></div><div class="progress"><span style="width:${Math.round(daysWithData/7*100)}%"></span></div><p class="subtle" style="margin:15px 0 0;font-size:11px">${daysWithData ? 'This review is calculated from your saved statement rows.' : 'Upload a statement to build this review.'}</p>`;
       const due = [...state.debts].filter(item => !item.paid).sort((a,b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 5);
@@ -1219,6 +1371,15 @@
       const transactions = [...rows].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
       document.getElementById('monthly-transactions-note').textContent = transactions.length + ' categorized spending rows in ' + monthLabel(selectedMonthKey) + '.';
       document.getElementById('monthly-transactions').innerHTML = transactions.length ? transactions.map(row => { const category = row.source === 'statement' ? '<select class="statement-table-category" data-statement-category="' + escapeHtml(row.id) + '" aria-label="Category for ' + escapeHtml(row.note) + '">' + statementCategoryOptions().map(option => '<option value="' + escapeHtml(option) + '"' + (option === row.category ? ' selected' : '') + '>' + escapeHtml(option) + '</option>').join('') + '</select>' : '<span class="pill">' + escapeHtml(row.category || 'Other') + '</span>'; const remove = row.source === 'statement' ? 'data-delete-statement-row="' + escapeHtml(row.id) + '"' : 'data-delete-expense="' + escapeHtml(row.id) + '"'; return '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || (row.source === 'statement' ? 'Bank statement' : 'Manual entry')) + '</div></td><td>' + category + '</td><td class="statement-expense">-' + money(row.amount) + '</td><td><button class="icon-btn" ' + remove + ' aria-label="Delete transaction">×</button></td></tr>'; }).join('') : '<tr><td colspan="5"><div class="empty">No spending rows for ' + escapeHtml(monthLabel(selectedMonthKey)) + '.</div></td></tr>';
+      renderCategorySummary('monthly-budget', rows, 'No categorized spending for ' + monthLabel(selectedMonthKey) + '.');
+      const monthlyBudgetHeading = document.getElementById('monthly-budget')?.closest('.card')?.querySelector('h2');
+      if (monthlyBudgetHeading) monthlyBudgetHeading.textContent = 'Monthly category picture';
+      const monthlyTableCard = document.getElementById('monthly-table')?.closest('.card');
+      if (monthlyTableCard) monthlyTableCard.style.display = 'none';
+      const monthlyRawCard = document.getElementById('monthly-transactions')?.closest('.card');
+      if (monthlyRawCard) monthlyRawCard.style.display = 'none';
+      const monthlySummary = ensureSummaryCard('monthly-merchant-summary', 'monthly-transactions', 'Top merchants in ' + monthLabel(selectedMonthKey), 'Combined spending totals for this selected month.');
+      if (monthlySummary) renderMerchantList('monthly-merchant-summary', rows);
       renderNetWorth();
     }
 
@@ -1325,6 +1486,7 @@
         ['Friends', /\b(?:friend|friends|buddy|bestie|roommate|flatmate|colleague|bro)\b/],
         ['Family', /\b(?:family|parents|parent|brother|sister|wife|husband|spouse|uncle|aunt|son|daughter|child|home transfer)\b/],
         ['Books & education', /\b(?:book|books|bookstore|crossword|sapna|kindle|education|course|tuition|school|college|university|udemy|coursera|exam|stationery|notebook|textbook)\b/],
+        ['Subscriptions', /\b(?:subscription|membership|netflix|prime video|amazon prime|hotstar|disney|spotify|youtube premium|apple music|google one|adobe|microsoft 365)\b/],
         ['Entertainment', /\b(?:movie|movies|cinema|pvr|inox|bookmyshow|netflix|prime video|amazon prime|hotstar|disney|spotify|youtube premium|game|gaming|steam|playstation|xbox|concert|event|ticket)\b/],
         ['Clothing & shoes', /\b(?:clothing|clothes|shirt|jeans|dress|saree|kurta|t shirt|tshirt|fashion|apparel|shoe|shoes|sneaker|footwear|myntra|ajio|zudio|westside|lifestyle|pantaloons|bata|metro shoes|nike|adidas|puma)\b/],
         ['Groceries', /\b(?:grocery|groceries|supermarket|bigbasket|blinkit|zepto|instamart|dmart|reliance fresh|more supermarket|spencer|nature s basket|easyday|jiomart|milk|vegetable|vegetables|fruit|fruits|meat|chicken)\b/],
@@ -1688,6 +1850,16 @@
     const showStatementSource = async id => {
       const documentRecord = statementDocumentFor(id);
       if (!documentRecord) return;
+      const rows = statementRowsSorted().filter(row => String(row.statementId) === String(id));
+      const totals = statementTotals(rows);
+      document.getElementById('statement-source-card').style.display = '';
+      document.getElementById('statement-source-title').textContent = documentRecord.name || 'Statement summary';
+      document.getElementById('statement-source-note').textContent = 'Only the calculated summary is shown here. The original statement remains stored locally for duplicate detection and analysis.';
+      const summary = ensureSummaryContainer('statement-document-summary', 'statement-source-text', 'import-summary-grid');
+      if (summary) summary.innerHTML = [renderStat('Analysed', String(rows.length), 'stored rows', 'â„–'), renderStat('Income', money(totals.received), 'received', '+'), renderStat('Expenses', money(totals.spent), 'spending', 'â†˜'), renderStat('Categories', String(new Set(displayCategoryRows(rows).map(row => row.displayCategory)).size), 'identified', 'âœ¦'), renderStat('Balance', totals.latestBalance === null ? 'â€”' : money(totals.latestBalance), 'latest reported', 'â‚¹')].join('');
+      document.getElementById('statement-source-text').textContent = '';
+      document.getElementById('statement-source-frame').style.display = 'none';
+      return;
       document.getElementById('statement-source-card').style.display = '';
       document.getElementById('statement-source-title').textContent = documentRecord.name || 'Statement source';
       document.getElementById('statement-source-note').textContent = documentRecord.kind === 'pdf' ? 'PDF preview is local to this browser. No bank login or statement upload is used.' : 'Showing the text saved from this statement.';
@@ -1706,6 +1878,7 @@
       }
     };
     function renderStatementPreview() {
+      renderImportSummary();
       const card = document.getElementById('statement-preview-card');
       const submit = document.getElementById('import-statement-submit');
       if (!statementPreviewRows.length) {
@@ -1739,6 +1912,28 @@
       updateRenderedStatementKinds('statement-preview-table', statementPreviewRows, 2, 4);
       document.getElementById('statement-preview-note').textContent = statementPreviewRows.length + ' detected · ' + money(outgoing) + ' outgoing · ' + money(incoming) + ' incoming · ' + money(selfTransfers) + ' self transfers · ' + money(refunds) + ' refunds/cashback · ' + duplicates + ' duplicates · ' + review + ' need review.' + sentCheck + receivedCheck;
     }
+    function renderImportSummary() {
+      const target = ensureSummaryContainer('statement-preview-summary', 'statement-preview-table', 'import-summary-grid');
+      if (!target) return;
+      if (!statementPreviewRows.length) { target.innerHTML = ''; return; }
+      const totals = statementTotals(statementPreviewRows);
+      const existing = new Set(state.statementTransactions.map(statementIdentityFor));
+      const duplicates = statementPreviewRows.filter(row => existing.has(statementIdentityFor(row))).length;
+      const unclassified = statementPreviewRows.filter(row => row.needsReview || categoryDisplay(row.category) === 'Other').length;
+      const categories = [...new Set(displayCategoryRows(statementPreviewRows).map(row => row.displayCategory))];
+      target.innerHTML = [
+        renderStat('Analysed', String(statementPreviewRows.length), 'valid rows detected', 'â„–'),
+        renderStat('Income', money(totals.received), 'money received', '+'),
+        renderStat('Expenses', money(totals.spent), 'categorized spending', 'â†˜'),
+        renderStat('Categories', String(categories.length), unclassified + ' need review', 'âœ¦', Boolean(unclassified)),
+        renderStat('Duplicates', String(duplicates), 'skipped on confirmation', 'â‡»')
+      ].join('');
+      const card = document.getElementById('statement-preview-card');
+      const note = document.getElementById('statement-preview-note');
+      if (card) card.querySelector('h2').textContent = 'Import summary';
+      if (note) note.textContent = 'Review the calculated totals below, then confirm. The original statement text is not shown in the dashboard.';
+    }
+
     function renderStatement() {
       const rows = statementRowsSorted();
       const totals = statementTotals(rows);
@@ -1753,10 +1948,21 @@
       const categories = Object.entries(Object.fromEntries(Object.keys(state.budgets).map(category => [category, total(rows.filter(row => row.type === 'expense' && row.category === category))]))).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
       const max = Math.max(...categories.map(([, value]) => value), 1);
       document.getElementById('statement-categories').innerHTML = categories.length ? categories.map(([category, value]) => '<div class="budget-row"><div class="budget-label"><span>' + escapeHtml(category) + '</span><span>' + money(value) + '</span></div><div class="progress"><span style="width:' + Math.round(value / max * 100) + '%"></span></div><div class="budget-foot"><span>' + pct(value, totals.spent) + '% of spending</span><span>' + rows.filter(row => row.type === 'expense' && row.category === category).length + ' rows</span></div></div>').join('') : '<div class="empty">Import a statement to see automatic spend categories.</div>';
+      renderCategorySummary('statement-categories', rows, 'Import a statement to see automatic spend categories.');
       document.getElementById('statement-balance-card').innerHTML = rows.length ? '<div class="metric-large">' + (totals.latestBalance === null ? money(totals.left) : money(totals.latestBalance)) + '</div><div class="metric-caption">' + (totals.latestBalance === null ? 'calculated net movement' : 'latest reported balance') + '</div><div style="height:18px"></div><div class="budget-label"><span>This month received</span><span>' + money(monthTotals.received) + '</span></div><div class="budget-label"><span>This month spent</span><span>' + money(monthTotals.spent) + '</span></div><div class="budget-foot"><span>Available from imported rows</span><span>' + money(monthTotals.left) + '</span></div>' : '<div class="empty">Your latest balance will appear here after import.</div>';
       document.getElementById('statement-table').innerHTML = rows.length ? rows.map(row => '<tr><td>' + readableDate(row.date) + '</td><td><strong>' + escapeHtml(row.note) + '</strong><div class="subtle">' + escapeHtml(row.account || 'Bank statement') + '</div></td><td><span class="pill">' + escapeHtml(row.category) + '</span></td><td><span class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? 'Received' : 'Spent') + '</span></td><td class="' + (row.type === 'income' ? 'statement-income' : 'statement-expense') + '">' + (row.type === 'income' ? '+' : '-') + money(row.amount) + '</td><td>' + (row.balance === null ? '—' : money(row.balance)) + '</td><td><button class="icon-btn" data-delete-statement="' + row.id + '" aria-label="Delete imported row">×</button></td></tr>').join('') : '<tr><td colspan="7"><div class="empty">No statement transactions yet. Import a CSV or paste statement rows above.</div></td></tr>';
     }
     const renderStatementExtras = () => {
+      const statementTable = document.getElementById('statement-table');
+      const statementTableCard = statementTable?.closest('.card');
+      if (statementTableCard && !document.getElementById('statement-corrections')) {
+        const details = document.createElement('details');
+        details.id = 'statement-corrections';
+        details.className = 'secondary-details';
+        details.innerHTML = '<summary>Secondary: correct individual imported rows</summary>';
+        statementTableCard.parentNode.insertBefore(details, statementTableCard);
+        details.appendChild(statementTableCard);
+      }
       renderStatementLibrary();
       const filter = document.getElementById('statement-display-filter')?.value || 'all';
       const rows = statementRowsSorted().filter(row => filter === 'all' || (filter === 'expense' ? isSpendingTransaction(row) : transactionKind(row) === filter));
@@ -1764,6 +1970,9 @@
     };
 
     document.addEventListener('click', event => {
+      const categoryButton = event.target.closest('[data-category-detail]');
+      if (categoryButton) { renderCategoryDetail(categoryButton.dataset.categoryDetail); return; }
+      if (event.target.closest('#category-detail-close') || event.target.id === 'category-detail-modal') { document.getElementById('category-detail-modal').hidden = true; return; }
       const merchantBtn = event.target.closest('[data-merchant]');
       if (merchantBtn) {
         const merchant = merchantBtn.dataset.merchant;
